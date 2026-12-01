@@ -1,16 +1,65 @@
 # FarsiPlex for Samsung TV
 
-An unofficial community app for browsing FarsiPlex on Samsung Smart TVs running Tizen 6.5 or later. Browse movies and series with the remote, search the catalog, follow shows, and resume playback. Catalog and playback availability depend on the upstream services.
+Browse Persian movies and series from your sofa with an unofficial FarsiPlex app for Samsung Tizen TVs. Discover titles, follow series, save favorites, and pick up where you left off using your TV remote.
 
-## Version 2.8.0
+The interface combines FarsiPlex blue accents, dark gradient backgrounds, large artwork, and clear focus indicators. A compact navigation rail keeps browsing close at hand, while title pages bring the synopsis, episodes, resume action, and source choices together.
 
-Cards, typography, spacing and animations now share 30nama's design structure in FarsiPlex blue. Home uses 200×300 portrait posters, generous focus clearance and aligned text. Catalogs use seven columns with matching portrait proportions. Landscape cards have inset progress bars and gradient captions.
+**Current version: 2.8.0** · **Samsung Tizen 6.5+** · [Download the release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.8.0) · [Installation guide](#install-it-on-your-tv) · [Install with an AI assistant](AI_INSTALL.md)
 
-The app uses Vazirmatn with distinct heading, label and metadata weights. Rounded focus rings work on the TV's older Chromium engine. Carousels animate as a single strip and continue from their current visual position when navigation reverses. Artwork fades in, and reduced motion uses immediate navigation.
+## A look at the interface
 
-Version 2.8.0 passed all 24 browser regression programs on Chromium 85 and 13 production-screen checks. It was installed and launched successfully on a Samsung QN55Q82BAFXZC. Physical TV animation smoothness and playback were not measured by these checks.
+![Discover screen with continue-watching cards, series posters, and the compact navigation rail](docs/screenshots/discover.png)
 
-[Download the release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.8.0). The signed widget's acceptance on another TV depends on certificate authorization. Follow the source-install steps below to build with your own Samsung TV certificate.
+*Discover brings continue watching, followed-series updates, movies, and TV shows into artwork-led shelves.*
+
+![Series detail screen with synopsis, resume action, follow and save buttons, and episode list](docs/screenshots/series-details.png)
+
+*Title pages keep playback actions and episode browsing together over a cinematic backdrop.*
+
+<details>
+<summary>See the navigation menu</summary>
+
+![Expanded navigation menu over the Discover screen](docs/screenshots/navigation.png)
+
+</details>
+
+Screenshots show the version 2.8.0 interface in a browser preview using catalog artwork. Viewing progress is sample data; these images are not captures from a physical TV.
+
+## What you can do
+
+- **Discover movies and series.** Browse separate catalogs and horizontal shelves, or search for a title.
+- **Continue watching.** Resume from saved progress and see how much of an episode remains.
+- **Follow series and save titles.** Keep favorites together and find new episodes from followed shows.
+- **Browse episodes.** Open a series, choose an episode, and access episode options during playback.
+- **Choose a source and quality.** Use the available provider and video-quality choices for each title.
+- **Control playback with the remote.** Pause, resume, seek, and open the episode picker without a keyboard.
+
+Catalog listings, sources, qualities, and playback availability depend on upstream services. This is a community project and is not an official FarsiPlex or Samsung app.
+
+## The current UI
+
+Version 2.8.0 refines the card layout, spacing, typography, and motion:
+
+- Portrait shelves use 200×300 posters; movie and series catalogs use seven columns with consistent spacing.
+- Landscape continue-watching cards combine gradient captions with inset progress bars.
+- Vazirmatn typography uses distinct heading, caption, and metadata weights for reading across a room.
+- Rounded focus rings, restrained shadows, and blue gradient controls make remote selection easy to track.
+- Carousels move as one strip and preserve their visual position when navigation reverses. Artwork fades in; reduced motion uses immediate navigation.
+- Menus, popups, and player controls share the same visual treatment. The Samsung Home icon uses the minimal logo without lettering.
+
+The design takes structural inspiration from 30nama while keeping FarsiPlex colors and branding.
+
+Version 2.8.0 passed all 24 browser regression programs on Chromium 85 and 13 production-screen checks. It was installed and launched successfully on a Samsung QN55Q82BAFXZC on November 22, 2026. These checks did not measure physical-TV animation smoothness or verify end-to-end playback.
+
+## Choose how to install
+
+| Method | Where to start |
+|---|---|
+| Ask an AI assistant to handle terminal steps and guide TV setup | [AI installation guide](AI_INSTALL.md) |
+| Build and sign the app for your own TV | [Step-by-step setup below](#install-it-on-your-tv) |
+| Download the signed widget and checksum | [Version 2.8.0 release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.8.0) |
+
+The release includes a signed `.wgt` and `SHA256SUMS.txt`. Installation on another TV depends on certificate authorization; build from source with your own Samsung TV certificate if needed. Reuse the original author certificate when updating an existing installation to preserve viewing history and saved titles.
 
 ## Ask your AI assistant to install it
 
