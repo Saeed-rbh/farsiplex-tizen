@@ -4,7 +4,7 @@ Browse Persian movies and series from your sofa with an unofficial FarsiPlex app
 
 The interface combines FarsiPlex blue accents, dark gradient backgrounds, large artwork, and clear focus indicators. A compact navigation rail keeps browsing close at hand, while title pages bring the synopsis, episodes, resume action, and source choices together.
 
-**Current version: 2.8.0** · **Samsung Tizen 6.5+** · [Download the release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.8.0) · [Installation guide](#install-it-on-your-tv) · [Install with an AI assistant](AI_INSTALL.md)
+**Current version: 2.9.0** · **Samsung Tizen 6.5+** · [Download the release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.0) · [Installation guide](#install-it-on-your-tv) · [Install with an AI assistant](AI_INSTALL.md)
 
 ## A look at the interface
 
@@ -36,6 +36,20 @@ Screenshots show the version 2.8.0 interface in a browser preview using catalog 
 
 Catalog listings, sources, qualities, and playback availability depend on upstream services. This is a community project and is not an official FarsiPlex or Samsung app.
 
+## Resilient browsing in 2.9.0
+
+- **Automatic route recovery:** try verified catalog routes, then inspect the provider’s current navigation when those addresses stop working.
+- **Independent sources:** a broken homepage or provider no longer blocks healthy movie and series catalogs. Discover can be assembled from those catalogs.
+- **Saved catalog:** retain the last successful browsing snapshot across restarts and outages. Saved results are labeled when fresh data is unavailable; an empty or degraded refresh does not erase them.
+- **Route updates without reinstalling:** the app checks this repository’s [route configuration](config/routes.json) in the background, retains valid settings locally, and continues with built-in routes if GitHub is unavailable.
+- **Restricted configuration:** updates contain catalog paths only, on the existing HTTPS provider origins. They cannot load executable code, introduce a new provider, or change playback credentials.
+
+See [route maintenance](docs/route-maintenance.md) for updating URL settings.
+
+The release passed 28 browser regression programs on Chromium 85, including complete and partial outages, changed navigation, remote configuration validation, restart persistence, and playback regressions. Installation and launch on the Samsung QN55Q82BAFXZC are checked separately from on-screen playback.
+
+Saved listings do not guarantee playback during a provider outage. A major HTML or player redesign can still require an app update.
+
 ## The current UI
 
 Version 2.8.0 refines the card layout, spacing, typography, and motion:
@@ -57,7 +71,7 @@ Version 2.8.0 passed all 24 browser regression programs on Chromium 85 and 13 pr
 |---|---|
 | Ask an AI assistant to handle terminal steps and guide TV setup | [AI installation guide](AI_INSTALL.md) |
 | Build and sign the app for your own TV | [Step-by-step setup below](#install-it-on-your-tv) |
-| Download the signed widget and checksum | [Version 2.8.0 release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.8.0) |
+| Download the signed widget and checksum | [Version 2.9.0 release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.0) |
 
 The release includes a signed `.wgt` and `SHA256SUMS.txt`. Installation on another TV depends on certificate authorization; build from source with your own Samsung TV certificate if needed. Reuse the original author certificate when updating an existing installation to preserve viewing history and saved titles.
 

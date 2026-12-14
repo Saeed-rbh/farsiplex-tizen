@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "routes": {
+    "https://farsiplex.com": {
+      "discover": [
+        "/front/",
+        "/explore/"
+      ],
+      "movies": [
+        "/movie/"
+      ],
+      "series": [
+        "/tvshow/"
+      ]
+    },
+    "https://farsiland.com": {
+      "movies": [
+        "/iran-movie-2025/"
+      ],
+      "series": [
+        "/series-26/"
+      ]
+    }
+  }
+}

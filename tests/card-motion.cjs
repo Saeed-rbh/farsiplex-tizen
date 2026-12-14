@@ -20,7 +20,7 @@ fs.mkdirSync(out, {recursive:true});
         return fs.existsSync(file) ? route.fulfill({path:file}) : route.fulfill({status:404,body:''});
       }
       if (url.hostname === 'art.test') return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="400" height="600" fill="#26374d"/><circle cx="200" cy="230" r="120" fill="#4aa8ff"/></svg>'});
-      return route.fulfill({body:'',headers:{'access-control-allow-origin':'*'}});
+      return route.fulfill({body:url.hostname==='farsiplex.com'&&/^\/(front|explore)\/$/.test(url.pathname)?'<article class=item><div class=data><h3><a href="https://farsiplex.com/movie/fixture/">Catalog fixture</a></h3></div></article>':'',headers:{'access-control-allow-origin':'*'}});
     });
     await page.goto('https://tv.test/');
     await page.waitForFunction(() => window.FPTV?.screen?.kind === 'list');

@@ -79,12 +79,20 @@
     });
     return posts;
   }
-  api.list = function (path) { return get(path).then(function (r) {
-    var d = doc(r.html), next = d.querySelector('.pagination a.next, a.next.page-numbers'), current = d.querySelector('.pagination .current');
-    if (!next && current) { var sibling = current.nextElementSibling; if (sibling && sibling.tagName === 'A') next = sibling; }
-    if (!next) { var links = d.querySelectorAll('.pagination a'); for (var i = 0; i < links.length; i++) if (/next|›|»|chevron-right|arrow-right/i.test(links[i].outerHTML)) next = links[i]; }
-    return { posts: catalogue(d,r.url), next: next ? url(next.getAttribute('href'),r.url) : null };
-  }); };
+  api.list = function (path) {
+    var target=new URL(path,base),routes=window.FPRoutes,logical=!target.searchParams.has('s')&&((target.origin===base&&/^\/(explore|movie|tvshow)\/$/.test(target.pathname))||(target.origin==='https://farsiland.com'&&/^\/(iran-movie-2025|series-26)\/$/.test(target.pathname))),lastError,visited={};
+    function parse(r){var d=doc(r.html),next=d.querySelector('.pagination a.next, a.next.page-numbers'),current=d.querySelector('.pagination .current');
+      if(!next&&current){var sibling=current.nextElementSibling;if(sibling&&sibling.tagName==='A')next=sibling;}
+      if(!next){var links=d.querySelectorAll('.pagination a');for(var i=0;i<links.length;i++)if(/next|›|»|chevron-right|arrow-right/i.test(links[i].outerHTML))next=links[i];}
+      var result={posts:catalogue(d,r.url),next:next?url(next.getAttribute('href'),r.url):null};
+      if(routes&&logical&&!result.posts.length)throw new Error('The catalogue page did not contain titles.');
+      if(routes&&logical&&result.posts.length)routes.reportSuccess(target.href,r.url);
+      return result;
+    }
+    function attempt(candidates){var index=0;function next(){if(index>=candidates.length)return Promise.reject(lastError||new Error('No catalogue route is available.'));var candidate=candidates[index++];if(visited[candidate])return next();visited[candidate]=true;return get(candidate).then(parse).catch(function(error){lastError=error;return next();});}return next();}
+    if(routes&&logical)return routes.candidates(target.href).then(attempt).catch(function(){return routes.discover(target.href).then(attempt);});
+    return get(path).catch(function(error){if(error.status!==404||target.origin!==base||target.pathname!=='/explore/'||target.search)throw error;return get(base+'/front/');}).then(parse);
+  };
 
   var sortedSeries=null,seriesSnapshots={},seriesVersion=0;
   function seriesPage(snapshot,start){return{posts:snapshot.posts.slice(start,start+30),next:start+30<snapshot.posts.length?'fp-series:'+snapshot.id+':'+(start+30):null,sortLabel:'Newest episodes first'};}
@@ -154,6 +162,6 @@
     var preview=(Array.isArray(data.tracks)?data.tracks:[]).find(function(t){return t.kind==='thumbnails'&&t.file;});if(preview)list.previewTrack=url(preview.file,r.url);
     if (!list.length) throw new Error('The website did not provide a video link.'); return list;
   }); };
-  api.refresh = function(){cache={};episodeDates={};recoveredSeries={};episodeFeeds={};sortedSeries=null;};
+  api.refresh = function(){if(window.FPRoutes)FPRoutes.refresh();cache={};episodeDates={};recoveredSeries={};episodeFeeds={};sortedSeries=null;};
   api._parseCatalogue = function (html) { return catalogue(doc(html)); };
 })();
