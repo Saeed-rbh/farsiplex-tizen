@@ -1,0 +1,41 @@
+'use strict';
+const assert = require('node:assert/strict');
+const run = require('./tv-fixture.cjs');
+
+run(async ({page, key, focus, errors}) => {
+  await page.waitForSelector('.home-row .tile');
+  await focus('[data-home-group="movies"] .tile');
+  await key(13);
+  await page.waitForSelector('.related-row .tile');
+  await focus('.related-row .tile');
+  await key(39);
+  assert.deepEqual(errors, []);
+  assert.equal(await page.locator('#position').textContent(), '2 / 2');
+  await key(13);
+  await page.waitForFunction(() => FPTV.screen.post.title === 'Film 9' && FPTV.screen.kind === 'detail');
+  await key(10009);
+  assert.equal(await page.evaluate(() => FPTV.focused._post.title), 'Film 9');
+  await key(38);
+  assert.equal(await page.evaluate(() => !!FPTV.focused.closest('.actions')), true);
+  assert.equal(await page.locator('#position').textContent(), '');
+  await key(10009);
+  assert.equal(await page.evaluate(() => FPTV.focused._post.title), 'Film 1');
+  assert.equal(await page.locator('#position').textContent(), '1 / 3');
+  await key(39);
+  assert.equal(await page.locator('#position').textContent(), '2 / 3');
+  await key(38);
+  assert.equal(await page.locator('#position').textContent(), '2 / 2');
+  console.log('PASS related navigation, Back and per-row position');
+  await page.evaluate(() => {
+    TVExperience.newEpisodes = () => [show(9),show(10)];
+    FPTV.loadList('/explore/','Discover',false);
+  });
+  await page.waitForSelector('.following-section .tile');
+  await focus('.following-section .tile:nth-child(2)');
+  await key(13);
+  await page.waitForSelector('.details');
+  await page.evaluate(() => {TVExperience.newEpisodes = () => [show(10),show(9)];});
+  await key(10009);
+  assert.deepEqual(await page.evaluate(() => [FPTV.focused.dataset.grid,FPTV.focused._post.title]), ['following','Show 10']);
+  console.log('PASS following retains its title after reordering');
+}).catch(err => {console.error(err); process.exitCode=1;});
