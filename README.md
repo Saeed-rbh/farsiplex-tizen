@@ -4,7 +4,7 @@ Browse Persian movies and series from your sofa with an unofficial FarsiPlex app
 
 The interface combines FarsiPlex blue accents, dark gradient backgrounds, large artwork, and clear focus indicators. A compact navigation rail keeps browsing close at hand, while title pages bring the synopsis, episodes, resume action, and source choices together.
 
-**Current version: 2.9.0** · **Samsung Tizen 6.5+** · [Download the release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.0) · [Installation guide](#install-it-on-your-tv) · [Install with an AI assistant](AI_INSTALL.md)
+**Source version 2.9.1** · **Samsung Tizen 6.5+** · [Published download for 2.9.0](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.0) · [Installation guide](#install-it-on-your-tv) · [Install with an AI assistant](AI_INSTALL.md)
 
 ## A look at the interface
 
@@ -35,6 +35,14 @@ Screenshots show the version 2.8.0 interface in a browser preview using catalog 
 - **Control playback with the remote.** Pause, resume, seek, and open the episode picker without a keyboard.
 
 Catalog listings, sources, qualities, and playback availability depend on upstream services. This is a community project and is not an official FarsiPlex or Samsung app.
+
+## Fixes in 2.9.1
+
+- **Search and browsing.** Keep available results when one provider goes offline. A retry can recover a missing page. Refresh discards outdated responses and checks that replacement pages match the category.
+- **Remote navigation.** Back restores the selected title, even after a refresh. Right stays on the same home row. Holding Left respects the four-column Continue Watching grid.
+- **Saved titles and history.** A series stays saved while its episodes are unavailable. Moved links retain their saved state. Large watch histories are indexed for quick access.
+- **Playback.** Stop keeps the last confirmed position during a pending seek. Server changes preserve rewinds and pause state. Back cancels a pending movie request.
+- **Motion.** The closing episode picker keeps its scroll position. Enabling reduced motion clears old backdrop layers.
 
 ## Resilient browsing in 2.9.0
 
