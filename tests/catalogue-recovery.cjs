@@ -46,6 +46,55 @@ const {chromium} = require('playwright');
     const parallel = await Promise.all(['fpDown','flDown','healthy'].map(results));
     assert.deepEqual(parallel.map(r => r.stale), [true, true, false]);
     assert.equal(await page.evaluate(() => calls.length), 16, 'two requests per search, no unrelated index requests');
+    await page.evaluate(() => {
+      window.retry = false;
+      FP.list = async url => {
+        const u = new URL(url), q = u.searchParams.get('s');
+        const fp = u.host === 'farsiplex.com', site = fp ? 'farsiplex' : 'farsiland';
+        const cards = (count, label) => Array.from({length: count}, (_, i) => card(site, label + i));
+        const page = u.pathname.includes('page');
+        const next = u.origin + '/page/2/?s=' + q;
+        calls.push(url);
+        if (q === 'partial') {
+          if (!page) return {posts: fp ? cards(20, 'A') : [], next};
+          if (!fp) return {posts: cards(2, 'B')};
+          if (!retry) throw Error('offline');
+          return {posts: cards(1, 'C')};
+        }
+        if (q === 'cycle') {
+          if (!fp) return {posts: []};
+          if (calls.filter(x => x === url).length > 1) throw Error('repeated page');
+          return {posts: page ? cards(1, 'K') : cards(20, 'K'), next};
+        }
+        if (q === 'wrong') return {posts: cards(20, 'W'), next: 'https://example.invalid/page/2/?s=wrong'};
+        if (page) throw Error('offline');
+        if (fp) return {posts: cards(25, 'M'), next: u.origin + '/movie/page/2/'};
+        return {posts: []};
+      };
+    });
+    const more = n => page.evaluate(n => FP.catalogue(n), n);
+    const first = await results('partial');
+    const second = await more(first.next);
+    assert.deepEqual(second.posts.map(p => p.title), ['B0','B1']);
+    assert.equal(second.stale, true);
+    assert.ok(second.next);
+    await assert.rejects(more(second.next), /retry/i, 'offline pagination should have a retry path');
+    await page.evaluate(() => { retry = true; });
+    const third = await more(second.next);
+    assert.deepEqual(third.posts.map(p => p.title), ['C0']);
+    assert.equal(third.next, null);
+    const repeated = await more((await results('cycle')).next);
+    assert.equal(repeated.next, null);
+    assert.equal(repeated.posts.length, 0);
+    assert.equal((await results('wrong')).next, null);
+    const movies = await more('/movie/');
+    const buffered = await more(movies.next);
+    assert.equal(buffered.posts.length, 5, 'already loaded titles remain reachable during a network failure');
+    assert.equal(buffered.stale, true);
+    for(let i = 0; i < 14; i++) await results('s' + i);
+    const again = await more('/movie/');
+    assert.equal((await more(again.next)).posts.length, 5, 'a cached first page retains a valid continuation');
+    console.log('PASS degraded paging, retry, bounded duplicate pages, buffered titles and catalogue eviction');
     console.log('PASS search isolation, partial results, retry, concurrent queries and media types');
   } finally { await browser.close(); }
 })().catch(err => {console.error(err); process.exitCode = 1;});
