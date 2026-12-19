@@ -54,7 +54,7 @@ body.detail-screen #scrim {
 }
 #heading { font-size: 48px; font-weight: 700; }
 #rail.fp-rail .fp-rail-panel { background: var(--action-surface); border-color: var(--glass-edge); box-shadow: var(--glass-shadow), inset 0 0 0 1px var(--glass-edge); }
-.fp-rail-pill { background: var(--button-light-glass); box-shadow: inset 4px 0 var(--accent), 0 6px 22px rgba(0,0,0,.18); }
+.fp-rail-pill { transition: transform var(--d-focus) var(--e-out), opacity var(--d-exit) var(--e-out); background: var(--button-light-glass); box-shadow: inset 4px 0 var(--accent), 0 6px 22px rgba(0,0,0,.18); }
 #rail.fp-rail #nav button { color: var(--text-3); }
 #rail.fp-rail #nav button.cur { color: var(--text-1); }
 #rail.fp-rail #nav button.cur::before { background: var(--accent); }

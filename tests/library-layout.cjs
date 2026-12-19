@@ -16,7 +16,19 @@ const spacingChecks=await page.evaluate(()=>{const cards=document.querySelectorA
 await page.evaluate(()=>FPGlassRail.open());await page.waitForTimeout(350);await shot('02-sidebar');
 const reference=await browser.newPage({viewport:{width:1920,height:1080}});await reference.route('**/*',r=>{const u=new URL(r.request().url()),file=path.join(workspace,'apps/30nama-tv/web',u.pathname.slice(1));return fs.existsSync(file)&&fs.statSync(file).isFile()?r.fulfill({path:file}):r.fulfill({body:''});});await reference.setContent('<link rel="stylesheet" href="http://reference.test/css/app.css"><link rel="stylesheet" href="http://reference.test/css/glass-touchup.css"><aside id="rail" class="open"><div class="rail-panel"></div><div class="rail-pill" style="transform:translateY(360px)"></div><button class="ri focus" style="top:360px"><svg class="ico"></svg><span class="lb">Discover</span></button></aside><div id="splash" style="display:none"><div class="line"><i></i></div></div>');await reference.waitForTimeout(500);
 const specs=[['.fp-rail-panel','.rail-panel',['left','top','width','borderRadius','backgroundImage','transitionDuration','transitionTimingFunction']],['.fp-rail-pill','.rail-pill',['left','width','height','borderRadius','backgroundImage','transitionDuration','transitionTimingFunction']],['#nav button.fp-rail-focus .symbol','.ri .ico',['left','top','width','height']],['#nav button.fp-rail-focus .fp-rail-label','.ri .lb',['left','fontSize','fontWeight','lineHeight','transitionDuration','transitionTimingFunction']]],referenceMatches=[];
-for(const [actual,expected,properties]of specs){const read=(el,props)=>{const style=getComputedStyle(el),out={};props.forEach(p=>out[p]=style[p]);return out;};const a=await page.locator(actual).evaluate(read,properties),b=await reference.locator(expected).evaluate(read,properties);assert.deepEqual(a,b,actual+' matches actual 30nama styles');referenceMatches.push({component:actual,properties:a});}await reference.screenshot({path:path.join(out,'reference-sidebar.png')});await reference.close();
+for(const [actual,expected,properties]of specs){const read=(el,props)=>{const style=getComputedStyle(el),out={};props.forEach(p=>out[p]=style[p]);return out;};const a=await page.locator(actual).evaluate(read,properties),b=await reference.locator(expected).evaluate(read,properties);// Compare the reference geometry, gradient stops and opacity while keeping FarsiPlex blue.
+const structure = value => value.replace(/rgba?\((\d+), (\d+), (\d+)(, [\d.]+)?\)/g, (_,r,g,b,alpha) => 'color('+(alpha||', 1')+')');
+if (properties.includes('backgroundImage')) {
+  assert.match(a.backgroundImage,/linear-gradient/);
+  assert.equal(structure(a.backgroundImage),structure(b.backgroundImage),actual+' gradient geometry and opacity');
+  for(const [color,red,green,blue] of a.backgroundImage.matchAll(/rgba?\((\d+), (\d+), (\d+)/g)) {
+    assert(+blue>+red && +blue>=+green,actual+' retains FarsiPlex colors in '+color);
+  }
+}
+for (const property of properties) {
+  if (property !== 'backgroundImage') assert.equal(a[property],b[property],actual+' '+property);
+}
+referenceMatches.push({component:actual,properties:a});}await reference.screenshot({path:path.join(out,'reference-sidebar.png')});await reference.close();
 await page.evaluate(()=>FPGlassRail.close(true));
 await page.evaluate(()=>FPTV.loadList('/movie/','Movies',false));await page.waitForSelector('.grid .tile');await shot('03-movies');
 await page.evaluate(()=>FPTV.loadList('/tvshow/','TV Shows',false));await page.waitForSelector('.grid .tile');await shot('04-series');
