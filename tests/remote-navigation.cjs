@@ -38,4 +38,20 @@ run(async ({page, key, focus, errors}) => {
   await key(10009);
   assert.deepEqual(await page.evaluate(() => [FPTV.focused.dataset.grid,FPTV.focused._post.title]), ['following','Show 10']);
   console.log('PASS following retains its title after reordering');
+  const heldLeft=()=>page.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{keyCode:37,repeat:true,bubbles:true})));
+  await page.evaluate(()=>{
+    WatchHistory.continueList=()=>Array.from({length:8},(_,i)=>({...movie(i),position:70,duration:120}));
+    FPTV.continueWatching();
+  });
+  await focus('.resume-grid .tile:nth-child(5)');
+  await heldLeft();
+  assert.equal(await page.evaluate(()=>FPGlassRail.isOpen()),false,'holding Left at the start of row two must not open the rail');
+  await key(37);
+  assert.equal(await page.evaluate(()=>FPGlassRail.isOpen()),true,'a fresh press opens the rail');
+  await key(39);
+  assert.equal(await page.evaluate(()=>FPTV.focused._index),4);
+  await focus('.resume-grid .tile:nth-child(8)');
+  await heldLeft();
+  assert.equal(await page.evaluate(()=>FPTV.focused._index),6,'column four should still move left');
+  console.log('PASS four-column rail boundaries and held remote keys');
 }).catch(err => {console.error(err); process.exitCode=1;});
