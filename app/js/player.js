@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var P = window.TVPlayer = { open:false, paused:false }, av=null, list=[], server=0, ticker=null, hideTimer=null, position=0, duration=0, failed=false, ready=false, generation=0;
-  var seekTimer=null, seekWatch=null, seeking=false, target=null, actual=0, seekSerial=0, settleUntil=0, closeRequested=false;
+  var seekTimer=null, seekWatch=null, seeking=false, target=null, actual=0, seekSerial=0, settleUntil=0, closeRequested=false, seekErrorPending=false;
   var episodeRows=[],episodeIndex=0,episodeRequest=0,selectEpisode=null,pendingEpisode=null;
   var episodeAll=[],pickerSeries=null,pickerSeason=0,seasonFocus=-1,controlsFocus=false,controlIndex=0,qualitySources=[],currentQuality=null,qualityResolver=null,qualityRequest=0,switchingQuality=false,nextAction=null,pendingAction=null,optionRows=[],optionIndex=0,subtitleEnabled=false,subtitleTimer=null,previews=[],previewRequest=0,previewCue=null,previewFailed={};
   var media=null,resumeAt=0,progressReady=false,lastSaved=0,completed=false,backendStarted=false,recoveryTried=[],recovering=false,recoveryToken=0,stallTimer=null;
@@ -56,12 +56,15 @@
     $('player-time').setAttribute('aria-label',fmt(displayed)+' elapsed, '+fmt(Math.max(0,duration-displayed))+' remaining');
     $('progress-fill').style.width=(duration?Math.min(100,displayed/duration*100):0)+'%';}
   function tick(){if(!P.open)return;if(!av&&ready){actual=$('video').currentTime||0;duration=$('video').duration||0;if(target===null&&!seeking)position=actual;}if(!document.hidden&&(!$('osd').classList.contains('off')||seeking||target!==null)){drawTime();if(window.FPPerf)FPPerf.clockPaints++;}saveProgress(false);}
-  function resetSeek(){$('seek-preview').classList.add('hidden');clearTimeout(seekTimer);clearTimeout(seekWatch);seekTimer=null;seekWatch=null;seeking=false;target=null;closeRequested=false;settleUntil=0;seekSerial++;}
+  function resetSeek(){$('seek-preview').classList.add('hidden');clearTimeout(seekTimer);clearTimeout(seekWatch);seekTimer=null;seekWatch=null;seeking=false;target=null;closeRequested=false;seekErrorPending=false;settleUntil=0;seekSerial++;}
   function playbackPoint(){
     // Only use the initial bookmark until playback has a confirmed playhead.
     return target!==null?target:(progressReady?position:resumeAt);
   }
   function error(){if(!P.open||recovering||failed)return;
+    // A stream error is separate from AVPlay's seek completion callback.
+    // Defer any native stop, close or reload until that callback arrives.
+    if(av&&seeking){seekErrorPending=true;return;}
     if(closeRequested){resetSeek();P.close();return;}
     if(optionsOpen()||switchingQuality)closeOptions();
     saveProgress(true);var at=playbackPoint(),paused=P.paused;resetSeek();resumeAt=at;
@@ -84,6 +87,11 @@
     var destination=target,my=generation,serial=++seekSerial;seeking=true;status('Seeking to '+fmt(destination)+'…');show();
     // AVPlay forbids overlapping operations until either seek callback returns.
     function finish(ok){if(my!==generation||serial!==seekSerial||!P.open)return;clearTimeout(seekWatch);seeking=false;
+      if(seekErrorPending){
+        seekErrorPending=false;
+        if(closeRequested)P.close();else error();
+        return;
+      }
       if(ok){actual=destination;position=destination;settleUntil=Date.now()+1200;}else{position=actual;target=null;}
       if(closeRequested){P.close();return;}
       if(ok&&target!==null&&Math.abs(target-destination)>.05){seekTimer=setTimeout(commitSeek,180);return;}

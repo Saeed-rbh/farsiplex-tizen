@@ -9,8 +9,8 @@ run(async ({page,key}) => {
     window.webapis={avplay:{
       open(url){opened.push(url);},setListener(l){window.events=l;},
       setDisplayRect(){},setDisplayMethod(){},prepareAsync(ok){ok();},
-      getDuration(){return 600000;},play(){},stop(){},pause(){},close(){},
-      seekTo(ms,ok){seeks.push(ms);if(window.delaySeek)window.finishSeek=ok;else ok();}
+      getDuration(){return 600000;},play(){},stop(){if(window.seekBusy)window.overlap=true;},pause(){},close(){if(window.seekBusy)window.overlap=true;},
+      seekTo(ms,ok){seeks.push(ms);if(window.delaySeek){window.seekBusy=true;window.finishSeek=()=>{window.seekBusy=false;ok();};}else ok();}
     }};
     window.sources=[{label:'1080p',server:'A'},{label:'720p',server:'B'},{label:'480p',server:'C'}];
     window.start=(i,resume=0,urls=['first','backup'])=>{
@@ -98,5 +98,6 @@ run(async ({page,key}) => {
   await page.evaluate(()=>{TVPlayer.key(413);events.onerror();finishSeek();});
   assert.equal(await page.evaluate(()=>TVPlayer.open),false,'Stop must win over a simultaneous seek failure');
   assert.equal(await position(6),200);
+  assert.equal(await page.evaluate(()=>!!window.overlap),false,'AVPlay teardown must wait for a pending seek callback even after a stream error');
   console.log('PASS cancellation while recovering or exiting a seek');
 }).catch(err=>{console.error(err);process.exitCode=1;});
