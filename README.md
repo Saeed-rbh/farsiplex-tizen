@@ -4,7 +4,7 @@ Browse Persian movies and series from your sofa with an unofficial FarsiPlex app
 
 The interface combines FarsiPlex blue accents, dark gradient backgrounds, large artwork, and clear focus indicators. A compact navigation rail keeps browsing close at hand, while title pages bring the synopsis, episodes, resume action, and source choices together.
 
-**Source version 2.9.1** · **Samsung Tizen 6.5+** · [Published download for 2.9.0](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.0) · [Installation guide](#install-it-on-your-tv) · [Install with an AI assistant](AI_INSTALL.md)
+**Source version 2.9.1** · **Samsung Tizen 6.5+** · [Download 2.9.1](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.1) · [Installation guide](#install-it-on-your-tv) · [Install with an AI assistant](AI_INSTALL.md)
 
 ## A look at the interface
 
@@ -44,6 +44,8 @@ Catalog listings, sources, qualities, and playback availability depend on upstre
 - **Playback.** Stop keeps the last confirmed position during a pending seek. Server changes preserve rewinds and pause state. Back cancels a pending movie request.
 - **Motion.** The closing episode picker keeps its scroll position. Enabling reduced motion clears old backdrop layers.
 
+All 39 browser regression programs passed on Chromium 85 and on Chrome 159. The Chrome run used files extracted from the signed widget. Separate layout and performance checks passed on Chromium 85. Player tests use a simulated Samsung AVPlay interface.
+
 ## Resilient browsing in 2.9.0
 
 - **Automatic route recovery:** try verified catalog routes, then inspect the provider’s current navigation when those addresses stop working.
@@ -54,7 +56,7 @@ Catalog listings, sources, qualities, and playback availability depend on upstre
 
 See [route maintenance](docs/route-maintenance.md) for updating URL settings.
 
-The release passed 28 browser regression programs on Chromium 85, including complete and partial outages, changed navigation, remote configuration validation, restart persistence, and playback regressions. Installation and launch on the Samsung QN55Q82BAFXZC are checked separately from on-screen playback.
+Version 2.9.0 passed 28 browser regression programs on Chromium 85, including complete and partial outages, changed navigation, remote configuration validation, restart persistence, and playback regressions. Installation and launch on the Samsung QN55Q82BAFXZC are checked separately from on-screen playback.
 
 Saved listings do not guarantee playback during a provider outage. A major HTML or player redesign can still require an app update.
 
@@ -79,9 +81,17 @@ Version 2.8.0 passed all 24 browser regression programs on Chromium 85 and 13 pr
 |---|---|
 | Ask an AI assistant to handle terminal steps and guide TV setup | [AI installation guide](AI_INSTALL.md) |
 | Build and sign the app for your own TV | [Step-by-step setup below](#install-it-on-your-tv) |
-| Download the signed widget and checksum | [Version 2.9.0 release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.0) |
+| Download the signed widget and checksum | [Version 2.9.1 release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.1) |
 
-The release includes a signed `.wgt` and `SHA256SUMS.txt`. Installation on another TV depends on certificate authorization; build from source with your own Samsung TV certificate if needed. Reuse the original author certificate when updating an existing installation to preserve viewing history and saved titles.
+Download [FarsiPlex-2.9.1-Glass-SIGNED.wgt](https://github.com/Saeed-rbh/farsiplex-tizen/releases/download/v2.9.1/FarsiPlex-2.9.1-Glass-SIGNED.wgt) and [SHA256SUMS.txt](https://github.com/Saeed-rbh/farsiplex-tizen/releases/download/v2.9.1/SHA256SUMS.txt) to the same folder. Verify the download from that folder before you install it.
+
+| System | Command | Expected result |
+|---|---|---|
+| macOS | `shasum -a 256 --check SHA256SUMS.txt` | `OK` |
+| Linux | `sha256sum --check SHA256SUMS.txt` | `OK` |
+| Windows PowerShell | `Get-FileHash .\FarsiPlex-2.9.1-Glass-SIGNED.wgt -Algorithm SHA256` | Hash matches `SHA256SUMS.txt` |
+
+Stop if verification fails. If your TV rejects the distributor certificate, build from source with your own Samsung TV certificate. Reuse the original author certificate when updating an existing installation to preserve viewing history and saved titles.
 
 ## Ask your AI assistant to install it
 
@@ -139,7 +149,7 @@ tizen run -p FarsiPlex1.FarsiPlex -t TV_TARGET
 
 ### Troubleshooting
 
-- **The TV is missing from Device Manager.** Confirm the TV and computer are on the same network, Developer Mode has your computer's IP address, and the TV has restarted. Recheck the TV's current IP address.
+- **The TV is missing from Device Manager.** Confirm the TV and computer are on the same network, Developer Mode has your computer's IP address, and the TV has restarted. Recheck the TV's current IP address and the computer’s current IP address. Both can change. Run `sdb devices` and confirm the TV appears with state `device` before installing.
 - **The TV rejects the package.** Confirm you signed with a Samsung TV profile that includes this TV's DUID. In Device Manager, right-click the connected TV and select **Permit to install applications** if that option appears. Rebuild the widget after changing certificates.
 - **An existing install rejects the update.** Updates need the same author certificate as the previous installation. Reuse that certificate if you want to preserve viewing history and favorites. Uninstalling the app can erase that data.
 

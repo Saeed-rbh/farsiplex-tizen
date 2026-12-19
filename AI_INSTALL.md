@@ -36,7 +36,7 @@ sdb connect TV_IP:26101
 sdb devices
 ```
 
-Substitute the actual address before running commands. Continue when the intended TV appears with state `device`. Use its serial, such as `TV_IP:26101`, for installation.
+Substitute the actual address before running commands. Check both the printed connection result and the device list. Some SDB versions return exit code `0` even when they print `failed to connect`. Continue only when the intended TV appears with state `device`. Match the TV model and use the listed serial, such as `TV_IP:26101`, for installation.
 
 A reachable web or remote-control endpoint alone does not establish a developer connection. If SDB rejects the connection, verify the current Host PC IP, TV IP, restart, and network reachability. Restarting the local SDB server can recover a stale bridge. Check for other connected targets first because their developer connections will be interrupted.
 
@@ -81,7 +81,7 @@ tizen install -s TV_IP:26101 -n FarsiPlex.wgt -- dist
 tizen run -s TV_IP:26101 -p FarsiPlex1.FarsiPlex
 ```
 
-For a downloaded release widget, substitute its exact filename and directory in the installation command. On macOS/Linux, use `shasum -a 256` to calculate its checksum. On Windows, use `Get-FileHash -Algorithm SHA256`. Compare with the release's `SHA256SUMS.txt`.
+For a downloaded release widget, place the `.wgt` and `SHA256SUMS.txt` from the same release in one folder. In that folder, run `shasum -a 256 --check SHA256SUMS.txt` on macOS or `sha256sum --check SHA256SUMS.txt` on Linux. On Windows, run `Get-FileHash -Algorithm SHA256` with the widget path and compare the digest with `SHA256SUMS.txt`. Stop if the hashes differ. Once verified, substitute the widget’s exact filename and directory in the installation command.
 
 ## 5. Verify and guide the user
 
