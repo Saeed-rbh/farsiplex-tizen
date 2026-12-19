@@ -47,7 +47,7 @@
   var DISALLOWED_SCHEME_RE = /^\s*(?:javascript|data|vbscript|file|blob|mailto|tel):/i;
 
   var LABEL_MATCHERS = {
-    discover: /^(?:home|discover)$/i,
+    discover: /^(?:home|discover|go to homepage)$/i,
     movies: /^movies?$/i,
     series: /^(?:tv[\s-]*shows?|tv[\s-]*series|series)$/i
   };
@@ -55,7 +55,7 @@
   var storedRoutes = null;
   var verifiedRoutes = Object.create(null);
   var discoveryState = Object.create(null);
-  var remoteFetchStarted = false;
+  var configRequest = null, configPending = false, refreshScheduled = false;
 
   function hasOwn(obj, key) {
     return Object.prototype.hasOwnProperty.call(obj, key);
@@ -183,25 +183,29 @@
   }
 
   function triggerBackgroundConfigFetch() {
-    if (remoteFetchStarted) return;
-    remoteFetchStarted = true;
-    try {
-      var x = new XMLHttpRequest();
-      x.open('GET', CONFIG_URL, true);
-      x.timeout = CONFIG_TIMEOUT;
-      x.onload = function () {
-        if (x.status >= 200 && x.status < 300) {
-          var valid = parseConfigText(x.responseText);
-          if (valid) {
-            storedRoutes = valid.routes;
-            saveStoredConfig(valid);
+    if (configRequest) return configRequest;
+    configPending = true;
+    configRequest = new Promise(function (resolve) {
+      function done() { configPending = false; resolve(); }
+      try {
+        var x = new XMLHttpRequest();
+        x.open('GET', CONFIG_URL, true);
+        x.timeout = CONFIG_TIMEOUT;
+        x.onload = function () {
+          if (x.status >= 200 && x.status < 300 && (!x.responseURL || x.responseURL === CONFIG_URL)) {
+            var valid = parseConfigText(x.responseText);
+            if (valid) {
+              storedRoutes = valid.routes;
+              saveStoredConfig(valid);
+            }
           }
-        }
-      };
-      x.onerror = function () {};
-      x.ontimeout = function () {};
-      x.send(null);
-    } catch (_) {}
+          done();
+        };
+        x.onerror = x.ontimeout = x.onabort = done;
+        x.send(null);
+      } catch (_) { done(); }
+    });
+    return configRequest;
   }
 
   function parseInputUrl(input, fallbackOrigin) {
@@ -350,14 +354,17 @@
     }
 
     if (!doc || !doc.querySelectorAll) return result;
-    var links = doc.querySelectorAll(NAV_SELECTOR);
+    var links = doc.querySelectorAll(NAV_SELECTOR + ', a.search-btn[href]');
     var seenByGroup = Object.create(null);
     var count = Math.min(links.length, MAX_NAV_LINKS);
 
     for (var i = 0; i < count; i++) {
       var anchor = links[i];
       if (anchor.closest && anchor.closest('footer')) continue;
-      var group = matchLabelGroup(normalizeLabel(anchor), origin);
+      var label = normalizeLabel(anchor);
+      // The provider's landing page uses an explicit button outside the nav.
+      if (!anchor.matches(NAV_SELECTOR) && !/^go to homepage$/i.test(label)) continue;
+      var group = matchLabelGroup(label, origin);
       if (!group) continue;
       if (result[group].length >= MAX_PER_GROUP) continue;
 
@@ -404,7 +411,7 @@
     STORAGE_KEY: STORAGE_KEY,
 
     candidates: function (url) {
-      triggerBackgroundConfigFetch();
+      if (!refreshScheduled) triggerBackgroundConfigFetch();
       var parsed = parseInputUrl(url, DEFAULT_ORIGIN);
       if (!parsed) return Promise.resolve([]);
 
@@ -413,6 +420,19 @@
 
       var paths = knownPathsForGroup(parsed.origin, group, canonicalPath(parsed.pathname));
       return Promise.resolve(formatCandidates(parsed.origin, paths, parsed.search));
+    },
+
+    // Only a failed foreground request waits for configuration. Re-read the
+    // candidates once, including defaults displaced by a full stored list.
+    fallback: function (url) {
+      var parsed = parseInputUrl(url, DEFAULT_ORIGIN);
+      var group = parsed && matchLogicalGroup(parsed);
+      if (!group) return Promise.resolve([]);
+      return triggerBackgroundConfigFetch().then(function () {
+        var paths = knownPathsForGroup(parsed.origin, group, canonicalPath(parsed.pathname));
+        var defaults = getGroupPaths(BUNDLED_ROUTES, parsed.origin, group);
+        return formatCandidates(parsed.origin, paths.concat(defaults), parsed.search);
+      });
     },
 
     discover: function (url) {
@@ -468,6 +488,15 @@
 
     refresh: function () {
       discoveryState = Object.create(null);
+      if (configRequest && !configPending && !refreshScheduled) {
+        // Give the previously verified route the first network slot on Refresh.
+        configRequest = null;
+        refreshScheduled = true;
+        setTimeout(function () {
+          refreshScheduled = false;
+          triggerBackgroundConfigFetch();
+        }, 0);
+      }
     }
   };
 

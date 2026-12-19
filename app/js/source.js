@@ -90,7 +90,9 @@
       return result;
     }
     function attempt(candidates){var index=0;function next(){if(index>=candidates.length)return Promise.reject(lastError||new Error('No catalogue route is available.'));var candidate=candidates[index++];if(visited[candidate])return next();visited[candidate]=true;return get(candidate).then(parse).catch(function(error){lastError=error;return next();});}return next();}
-    if(routes&&logical)return routes.candidates(target.href).then(attempt).catch(function(){return routes.discover(target.href).then(attempt);});
+    if(routes&&logical)return routes.candidates(target.href).then(attempt).catch(function(){
+      return routes.fallback(target.href).then(attempt);
+    }).catch(function(){return routes.discover(target.href).then(attempt);});
     return get(path).catch(function(error){if(error.status!==404||target.origin!==base||target.pathname!=='/explore/'||target.search)throw error;return get(base+'/front/');}).then(parse);
   };
 
