@@ -32,11 +32,16 @@ run(async ({page,key,focus}) => {
   await page.waitForSelector('.pagination-loading');
   await key(13);
   await page.waitForSelector('.details');
-  await page.evaluate(() => finishNext({posts:[movie(21)]}));
+  await page.evaluate(() => {
+    finishNext({posts:[movie(21)]});
+    FP.catalogue=() => new Promise(resolve => {window.retryPage=resolve;});
+  });
   await key(10009);
-  assert.equal(await page.evaluate(() => !!FPTV.screen._morePending),false,'the old request must not lock this screen');
-  await page.evaluate(() => {FP.catalogue=async () => ({posts:[movie(21)]});});
+  // Restoring scroll may prefetch before Down. Verify the new screen owns
+  // a usable request in either order, then check the resulting focus.
   await key(40);
+  await page.waitForFunction(() => !!window.retryPage);
+  await page.evaluate(() => retryPage({posts:[movie(21)]}));
   await page.waitForFunction(() => FPTV.focused._post.title === 'Film 21');
   assert.equal(await page.locator('.grid .tile').count(),22);
   console.log('PASS Back during pagination keeps remote paging usable');
