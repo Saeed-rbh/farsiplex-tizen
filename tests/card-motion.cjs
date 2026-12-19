@@ -66,9 +66,17 @@ fs.mkdirSync(out, {recursive:true});
     assert(motion.samples[0]>0);
     assert(motion.animated);
     assert(motion.jump<3,'Interrupting travel preserves the current visual position');
-    await page.waitForTimeout(300);
+    // A busy TV can submit the first compositor frame after a timer fires.
+    // Check the actual settled artwork, preserving the clearance thresholds.
+    const settled = () => page.waitForFunction(() => {
+      const card = document.querySelector('.continue-tile.focus');
+      const track = card.closest('.scroll-track');
+      return !track._scrollAnimation && card.querySelector('.poster').getAnimations()
+        .every(a=>a.playState==='finished'||a.effect.getTiming().iterations===Infinity);
+    },null,{timeout:2500});
+    await settled();
     await page.evaluate(() => FPTV.focus(document.querySelectorAll('.continue-tile')[2]));
-    await page.waitForTimeout(300);
+    await settled();
     const clearance = await page.evaluate(() => {
       const card = document.querySelector('.continue-tile.focus');
       const poster = card.querySelector('.poster').getBoundingClientRect();
