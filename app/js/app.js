@@ -64,7 +64,22 @@
     focus((s.index>0||s.focusGroup?card:null)||scroll.querySelector('.home-row button')||reload);
     updateSeriesDates(s);refreshFollowing(s);
   }
-  function refreshFollowing(s){TVExperience.checkFollowing(function(){if(screen!==s||TVPlayer.open||document.hidden||!s.home)return;var scroll=$('view').querySelector('.home-scroll'),following=scroll.querySelector('.following-section');if(following&&cur&&following.contains(cur))return;syncHomeSection(scroll,'following','New episodes · Following',TVExperience.newEpisodes(),s.posts);});}
+  function refreshFollowing(s){
+    TVExperience.checkFollowing(function(){
+      if(screen!==s||TVPlayer.open||document.hidden||!s.home)return;
+      var scroll=$('view').querySelector('.home-scroll'),following=scroll.querySelector('.following-section');
+      if(following&&cur&&following.contains(cur))return;
+      var active=cur&&scroll.contains(cur)?cur:null,before=active&&active.getBoundingClientRect().top;
+      var row=syncHomeSection(scroll,'following','New episodes · Following',TVExperience.newEpisodes(),s.posts);
+      if(row){
+        var resume=scroll.querySelector('[data-home-group="continue"]');
+        var first=resume?resume.nextElementSibling:scroll.firstElementChild;
+        if(first!==row)scroll.insertBefore(row,first);
+        var empty=scroll.querySelector('.empty');if(empty)empty.remove();
+      }
+      if(active)scroll.scrollTop+=active.getBoundingClientRect().top-before;
+    });
+  }
 
   function offerNext(post,preferred){if(kind(post)!=='Episode')return;cancelNext();var my=sequence,request=nextToken;note('Episode finished · Checking the next episode…');FP.nextEpisode(post).then(function(next){if(my!==sequence||request!==nextToken||TVPlayer.open||document.hidden)return;if(!next){note('Episode finished · No next episode listed.');return;}$('notice').classList.remove('show');
     function playNext(automatic){closeModal(true);if(automatic)openEpisode(next,{autoplay:true,preferred:preferred});else openEpisode(next,{forceChoice:true});}

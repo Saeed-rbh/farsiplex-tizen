@@ -11,8 +11,25 @@
   E.following=function(){var a=read('following.v1',[]);return Array.isArray(a)?a.filter(series).slice(0,100):[];};
   E.isFollowing=function(p){return E.following().some(function(x){return FP.permalinkKey(x.url)===FP.permalinkKey(p.url);});};
   E.toggleFollow=function(p){if(!series(p))return false;var a=E.following(),has=E.isFollowing(p);a=a.filter(function(x){return FP.permalinkKey(x.url)!==FP.permalinkKey(p.url);});if(!has)a.unshift({url:p.url,title:p.title,image:p.image});return write('following.v1',a);};
-  E.newEpisodes=function(){return E.following().reduce(function(out,p){return out.concat((p.episodes||[]).filter(function(ep){return !WatchHistory.isWatched(ep.url)&&!WatchHistory.get(ep.url);}));},[]).slice(0,40);};
-  E.updateFollow=function(p){if(!series(p))return;WatchHistory.linkSeries(p);var a=E.following(),item=a.find(function(x){return FP.permalinkKey(x.url)===FP.permalinkKey(p.url);});if(!item)return;item.url=p.url;item.title=p.title;item.image=p.image;item.checked=Date.now();item.episodes=(p.episodes||[]).slice(0,100).map(function(ep){return {url:ep.url,title:ep.title,image:ep.image,sub:ep.sub,seriesUrl:p.url,seriesTitle:p.title};});write('following.v1',a);};
+  E.newEpisodes=function(){
+    var list=E.following(),out=[],seen=Object.create(null);
+    for(var i=0;i<list.length&&out.length<40;i++){
+      var episodes=list[i].episodes;
+      if(!Array.isArray(episodes))continue;
+      var origin=new URL(list[i].url).origin;
+      for(var j=0;j<episodes.length&&out.length<40;j++){
+        var ep=episodes[j];
+        if(!ep||typeof ep.title!=='string'||typeof ep.url!=='string'||
+           ep.url.indexOf(origin+'/')!==0||!/^\/episodes?\/[^/]+\/?$/.test(new URL(ep.url).pathname))continue;
+        var key=FP.permalinkKey(ep.url);
+        if(seen[key])continue;
+        seen[key]=true;
+        if(!WatchHistory.isWatched(ep.url)&&!WatchHistory.get(ep.url))out.push(Object.assign({},ep));
+      }
+    }
+    return out;
+  };
+  E.updateFollow=function(p){if(!series(p))return;WatchHistory.linkSeries(p);var a=E.following(),item=a.find(function(x){return FP.permalinkKey(x.url)===FP.permalinkKey(p.url);});if(!item)return;item=a[a.indexOf(item)]=Object.assign({},item);item.url=p.url;item.title=p.title;item.image=p.image;item.checked=Date.now();item.episodes=(p.episodes||[]).slice(0,100).map(function(ep){return {url:ep.url,title:ep.title,image:ep.image,sub:ep.sub,seriesUrl:p.url,seriesTitle:p.title};});write('following.v1',a);};
   var checking=null,listeners=[];
   E.checkFollowing=function(changed){if(changed)listeners.push(changed);if(checking)return checking;var queue=E.following().filter(function(p){return !p.checked||Date.now()-p.checked>120000;}),i=0;
     function worker(){if(i>=queue.length)return Promise.resolve();if(window.FPWork&&FPWork.paused())return FPWork.background(worker);if(window.FPWork)FPWork.order(queue,i);return FP.detail(queue[i++]).then(function(p){if(E.isFollowing(p)){E.updateFollow(p);listeners.forEach(function(fn){fn();});}},function(){}).then(worker);}
