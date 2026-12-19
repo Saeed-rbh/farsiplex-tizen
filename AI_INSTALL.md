@@ -1,6 +1,6 @@
 # Install FarsiPlex with an AI assistant
 
-This guide is for an AI assistant helping someone install this repository's community app on their own Samsung Tizen TV. The app requires Tizen 6.5 or later. Version 2.9.0 was installed and launched on a Samsung QN55Q82BAFXZC. Catalog and playback availability depend on upstream providers.
+This guide is for an AI assistant helping someone install this repository's community app on their own Samsung Tizen TV. The app requires Tizen 6.5 or later. Version 2.9.1 was installed over 2.9.0 on a Samsung QN55Q82BAFXZC. The TV confirmed the new version was running and visible. Catalog and playback availability depend on upstream providers.
 
 The assistant needs terminal access on the user's computer. The user operates TV settings and completes Samsung account and certificate dialogs.
 
@@ -21,13 +21,13 @@ tizen security-profiles list
 
 If the SDK is missing, guide the user through installing Tizen Studio's Web Application Development tools, Samsung TV Extension, and Samsung Certificate Extension. Use an existing SDK and signing profile when available. Node.js and Playwright support browser tests, while packaging this static web app uses the Tizen CLI. [Samsung SDK setup](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html)
 
-Obtain the TV's current local IP from its network settings or an existing verified connection. Determine this computer's current LAN IPv4 address on the interface that reaches the TV. Explain which address belongs to which device. Values from a previous installation can have changed.
+Obtain the TV's current local IP from its network settings or an existing verified connection. Determine this computer's current LAN IPv4 address on the interface that reaches the TV. Explain which address belongs to which device. When guiding the Host PC IP step, give only the computer’s address as the value to type. Keep the TV’s address for the SDB command on the computer. Both addresses can change between installations.
 
 If multiple TVs or profiles are available, ask which target and profile to use. Keep certificate files and passwords on the user's computer. The user completes Samsung sign-in and private certificate entry in the SDK's local dialogs.
 
 ## 2. Guide the TV setup
 
-On the TV, open Smart Hub → Apps. Some models expose this under Apps Settings. Enter `12345` with the remote or number keypad. Enable Developer Mode, enter the **computer's LAN IP** in Host PC IP, and restart the TV. Wait for networking to return. Both devices must share a reachable local network. [Samsung TV setup](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html)
+On the TV, open Smart Hub → Apps → App Settings. Some models use the Apps panel itself. Enter `12345` with the remote or number keypad. Enable Developer Mode, enter the **computer's LAN IP** in Host PC IP, press OK to save, and restart the TV. Wait for networking to return. Both devices must share a reachable local network. [Samsung TV setup](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html)
 
 Connect using the **TV's IP**.
 
@@ -38,7 +38,9 @@ sdb devices
 
 Substitute the actual address before running commands. Check both the printed connection result and the device list. Some SDB versions return exit code `0` even when they print `failed to connect`. Continue only when the intended TV appears with state `device`. Match the TV model and use the listed serial, such as `TV_IP:26101`, for installation.
 
-A reachable web or remote-control endpoint alone does not establish a developer connection. If SDB rejects the connection, verify the current Host PC IP, TV IP, restart, and network reachability. Restarting the local SDB server can recover a stale bridge. Check for other connected targets first because their developer connections will be interrupted.
+If SDB fails, compare the **saved Host PC IP** with the computer’s current LAN address. A router can reassign either device’s address. On supported models, including the tested Q82B, a read-only request to `http://TV_IP:8001/api/v2/` can expose `developerMode` and `developerIP` under `device`. Check only the intended TV. Keep the full response private because it can contain device identifiers. If the values are missing, use the Developer Mode screen on the TV.
+
+When the saved IP differs, guide the user to update Host PC IP, confirm with OK and restart the TV. Recheck both addresses and reconnect with SDB. An open network port alone cannot confirm developer access. If the addresses match but SDB still fails, check for other connected targets before restarting the local SDB server, since a restart interrupts active sessions.
 
 ## 3. Prepare signing
 
@@ -85,7 +87,7 @@ For a downloaded release widget, place the `.wgt` and `SHA256SUMS.txt` from the 
 
 ## 5. Verify and guide the user
 
-Wait for installation success, then wait for the launch result. Confirm the application ID is `FarsiPlex1.FarsiPlex`. Report the version and distinguish installer/launcher confirmation from on-screen playback testing.
+Wait for installation success, then wait for the launch result. Confirm the application ID is `FarsiPlex1.FarsiPlex`. When the TV supports it, check `http://TV_IP:8001/api/v2/applications/FarsiPlex1.FarsiPlex` for the installed `version` and the `running` and `visible` flags. These flags cannot verify playback. Report the version and distinguish installer/launcher confirmation from on-screen playback testing.
 
 Guide the user to check the home screen, open a title, and try playback. Explain the remote controls in the README. For playback failures, try another listed quality or source while retaining saved progress.
 

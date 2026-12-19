@@ -44,7 +44,7 @@ Catalog listings, sources, qualities, and playback availability depend on upstre
 - **Playback.** Stop keeps the last confirmed position during a pending seek. Server changes preserve rewinds and pause state. Back cancels a pending movie request.
 - **Motion.** The closing episode picker keeps its scroll position. Enabling reduced motion clears old backdrop layers.
 
-All 39 browser regression programs passed on Chromium 85 and on Chrome 159. The Chrome run used files extracted from the signed widget. Separate layout and performance checks passed on Chromium 85. Player tests use a simulated Samsung AVPlay interface.
+All 39 browser regression programs passed on Chromium 85 and on Chrome 159. The Chrome run used files extracted from the signed widget. Separate layout and performance checks passed on Chromium 85. Player tests use a simulated Samsung AVPlay interface. A Samsung QN55Q82BAFXZC accepted the update over 2.9.0 and reported 2.9.1 running and visible after launch.
 
 ## Resilient browsing in 2.9.0
 
@@ -117,7 +117,7 @@ cd farsiplex-tizen
 ### 2. Enable Developer Mode and connect the TV
 
 1. Open **Apps** from the TV's Smart Hub and enter **12345** with the remote or on-screen keypad. Depending on the model, you may need to open **Apps Settings** first.
-2. Set **Developer Mode** to **On**, enter your **computer's local IP address**, and restart the TV.
+2. Set **Developer Mode** to **On**, enter your **computer's local IP address** in **Host PC IP**, select **OK**, and restart the TV.
 3. In Tizen Studio, open **Tools → Device Manager → Remote Device Manager**. Add the **TV's IP address**, keep the default port **26101**, and turn the connection on.
 4. In a terminal, run `sdb devices` and note the connected TV's name in the last column. If `sdb` is missing from your PATH, use the executable in the SDK's `tools` directory.
 
@@ -149,7 +149,7 @@ tizen run -p FarsiPlex1.FarsiPlex -t TV_TARGET
 
 ### Troubleshooting
 
-- **The TV is missing from Device Manager.** Confirm the TV and computer are on the same network, Developer Mode has your computer's IP address, and the TV has restarted. Recheck the TV's current IP address and the computer’s current IP address. Both can change. Run `sdb devices` and confirm the TV appears with state `device` before installing.
+- **The TV is missing from Device Manager.** Confirm the TV and computer are on the same network, Developer Mode has your computer's IP address, and the TV has restarted. Both addresses can change. If your computer’s address changed, save its new address in **Host PC IP** and restart the TV. If the TV’s address changed, update the connection in Device Manager. Run `sdb devices` and confirm the TV appears with state `device` before installing.
 - **The TV rejects the package.** Confirm you signed with a Samsung TV profile that includes this TV's DUID. In Device Manager, right-click the connected TV and select **Permit to install applications** if that option appears. Rebuild the widget after changing certificates.
 - **An existing install rejects the update.** Updates need the same author certificate as the previous installation. Reuse that certificate if you want to preserve viewing history and favorites. Uninstalling the app can erase that data.
 
