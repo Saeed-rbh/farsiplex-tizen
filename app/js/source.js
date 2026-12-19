@@ -27,7 +27,25 @@
   function queuedRead(u){return new Promise(function(resolve,reject){readQueue.push({url:u,resolve:resolve,reject:reject});pumpReads();});}
   function pumpReads(){readQueue.sort(function(a,b){return window.FPWork?FPWork.priority(a.url)-FPWork.priority(b.url):0;});while(activeReads<3&&readQueue.length){activeReads++;(function(job){request(job.url).then(function(r){activeReads--;job.resolve(r);pumpReads();},function(e){activeReads--;job.reject(e);pumpReads();});})(readQueue.shift());}}
   if(window.FPWork)FPWork.onResume(pumpReads);
-  function get(u) { u = pageUrl(u); var c = cache[u]; if (c && Date.now() - c.time < 120000) return Promise.resolve(c.data); if(pending[u])return pending[u];pending[u]=queuedRead(u).catch(function(e){return recoverMovedPage(u,e);}).then(function (r) { delete pending[u];if(Object.keys(cache).length>=32){var oldest=Object.keys(cache).sort(function(a,b){return cache[a].time-cache[b].time;})[0];delete cache[oldest];} cache[u] = { time: Date.now(), data: r }; return r; },function(e){delete pending[u];throw e;});return pending[u]; }
+  function get(u) {
+    u=pageUrl(u);
+    // Keep coalescing and cache writes within this refresh generation.
+    var entries=cache,requests=pending,c=entries[u];
+    if(c&&Date.now()-c.time<120000)return Promise.resolve(c.data);
+    if(requests[u])return requests[u];
+    requests[u]=queuedRead(u).catch(function(e){return recoverMovedPage(u,e);}).then(function(r){
+      delete requests[u];
+      if(!samePageOrigin(r.url,u))throw new Error('The page redirected to another website.');
+      var keys=Object.keys(entries);
+      if(keys.length>=32){
+        var oldest=keys.sort(function(a,b){return entries[a].time-entries[b].time;})[0];
+        delete entries[oldest];
+      }
+      entries[u]={time:Date.now(),data:r};
+      return r;
+    },function(e){delete requests[u];throw e;});
+    return requests[u];
+  }
 
   // FarsiPlex periodically changes the eight-hex suffix on public permalinks.
   // Recover only a unique, same-site, same-kind, exact slug match after a 404.
@@ -54,7 +72,7 @@
   // Prefer the highest season/episode: an older episode may carry a recent edit date.
   function dateNumber(value){var m=value.trim().match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/i),year,month,day;if(m){year=+m[3];month=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[1].toLowerCase());day=+m[2];}else{m=value.match(/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/);if(!m)return null;year=+m[1];month=+m[2]-1;day=+m[3];}var d=new Date(Date.UTC(year,month,day));return d.getUTCFullYear()===year&&d.getUTCMonth()===month&&d.getUTCDate()===day?d.getTime():null;}
   function latestEpisode(d){var best=null,ordered=null;Array.prototype.forEach.call(d.querySelectorAll('#seasons .episodiotitle, #serie_contenido .episodiotitle'),function(item){var node=item.querySelector('.date,time');if(!node)return;var date=node.getAttribute('datetime')||text(node),number=dateNumber(date),li=item.closest('li'),m=li&&text(li.querySelector('.numerando')).match(/^(\d+)\s*-\s*(\d+)$/);if(number===null)return;var value={date:text(node)||date.slice(0,10),number:number};if(!best||number>best.number)best=value;if(m){var season=+m[1],episode=+m[2];value.season=season;value.episode=episode;if(!ordered||season>ordered.season||season===ordered.season&&episode>ordered.episode)ordered={season:season,episode:episode,data:value};}});return ordered?ordered.data:best;}
-  api.latestEpisode=function(post){var u=pageUrl(post.url),saved=episodeDates[u];if(saved&&Date.now()-saved.time<120000)return Promise.resolve(saved.data);return get(u).then(function(r){var value=latestEpisode(doc(r.html));if(Object.keys(episodeDates).length>100)episodeDates={};episodeDates[u]={time:Date.now(),data:value};return value;});};
+  api.latestEpisode=function(post){var u=pageUrl(post.url),dates=episodeDates,saved=dates[u];if(saved&&Date.now()-saved.time<120000)return Promise.resolve(saved.data);return get(u).then(function(r){var value=latestEpisode(doc(r.html));if(dates!==episodeDates)return value;if(Object.keys(episodeDates).length>100)episodeDates={};episodeDates[u]={time:Date.now(),data:value};return value;});};
   function headerDate(d){var n=d.querySelector('.data .extra > .date');if(!n)return null;var label=text(n),number=dateNumber(label);return number===null?null:{date:label,number:number};}
   var recoveredSeries={},episodeFeeds={};
   function canonical(u){return new URL(u,base).href.replace(/\/?$/,'/');}
@@ -86,7 +104,7 @@
     return posts;
   }
   api.list = function (path) {
-    var target=new URL(path,base),routes=window.FPRoutes,logical=!target.searchParams.has('s')&&((target.origin===base&&/^\/(explore|movie|tvshow)\/$/.test(target.pathname))||(target.origin==='https://farsiland.com'&&/^\/(iran-movie-2025|series-26)\/$/.test(target.pathname))),lastError,visited={};
+    var generation=pending,target=new URL(path,base),routes=window.FPRoutes,logical=!target.searchParams.has('s')&&((target.origin===base&&/^\/(explore|movie|tvshow)\/$/.test(target.pathname))||(target.origin==='https://farsiland.com'&&/^\/(iran-movie-2025|series-26)\/$/.test(target.pathname))),lastError,visited={};
     function parse(r){
       if(!samePageOrigin(r.url,target.href))throw new Error('The catalogue redirected to another website.');
       var d=doc(r.html),next=d.querySelector('.pagination a.next, a.next.page-numbers'),current=d.querySelector('.pagination .current');
@@ -99,12 +117,18 @@
         var expected=/^\/(movie|iran-movie-2025)\/$/.test(target.pathname)?/^\/movies?\//:
           /^\/(tvshow|series-26)\/$/.test(target.pathname)?/^\/tvshows?\//:null;
         if(expected)result.posts=result.posts.filter(function(p){return expected.test(new URL(p.url).pathname);});
-        if(!result.posts.length||!routes.reportSuccess(target.href,r.url))
+        if(!result.posts.length||generation===pending&&!routes.reportSuccess(target.href,r.url))
           throw new Error('The catalogue page did not contain matching titles.');
       }
       return result;
     }
-    function attempt(candidates){var index=0;function next(){if(index>=candidates.length)return Promise.reject(lastError||new Error('No catalogue route is available.'));var candidate=candidates[index++];if(visited[candidate])return next();visited[candidate]=true;return get(candidate).then(parse).catch(function(error){lastError=error;return next();});}return next();}
+    function attempt(candidates){var index=0;function next(){if(index>=candidates.length)return Promise.reject(lastError||new Error('No catalogue route is available.'));var candidate=candidates[index++];if(visited[candidate])return next();visited[candidate]=true;return get(candidate).then(function(r){
+        try{return parse(r);}
+        catch(error){
+          if(cache[candidate]&&cache[candidate].data===r)delete cache[candidate];
+          throw error;
+        }
+      }).catch(function(error){lastError=error;return next();});}return next();}
     if(routes&&logical)return routes.candidates(target.href).then(attempt).catch(function(){
       return routes.fallback(target.href).then(attempt);
     }).catch(function(){return routes.discover(target.href).then(attempt);});
@@ -175,6 +199,6 @@
     var preview=(Array.isArray(data.tracks)?data.tracks:[]).find(function(t){return t.kind==='thumbnails'&&t.file;});if(preview)list.previewTrack=url(preview.file,r.url);
     if (!list.length) throw new Error('The website did not provide a video link.'); return list;
   }); };
-  api.refresh = function(){if(window.FPRoutes)FPRoutes.refresh();cache={};episodeDates={};recoveredSeries={};episodeFeeds={};sortedSeries=null;};
+  api.refresh = function(){if(window.FPRoutes)FPRoutes.refresh();cache={};pending={};episodeDates={};recoveredSeries={};episodeFeeds={};sortedSeries=null;};
   api._parseCatalogue = function (html) { return catalogue(doc(html)); };
 })();

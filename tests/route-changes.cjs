@@ -81,5 +81,18 @@ const film = '<article class="item"><h3><a href="/movie/match/">Film</a></h3></a
     assert.equal(series.detailImage,fl+'/poster.jpg');
     assert.deepEqual(series.episodes.map(p=>p.image),[fl+'/still.jpg']);
     console.log('PASS relative artwork and same-provider episode lists');
+
+    await init({pages:{[fp+'/?s=repeat']:{body:film,delay:80}}});
+    const race=await page.evaluate(async ({url,film})=>{
+      const slow=FP.list(url);
+      FP.refresh();
+      pages[url]={body:film.replace('Film','Fresh')};
+      const fresh=await FP.list(url);
+      await slow;
+      const cached=await FP.list(url);
+      return [fresh.posts[0].title,cached.posts[0].title,calls.filter(u=>u===url).length];
+    },{url:fp+'/?s=repeat',film});
+    assert.deepEqual(race,['Fresh','Fresh',2],'old pending requests must not be reused or repopulate a refreshed cache');
+    console.log('PASS refreshed reads ignore prior in-flight requests');
   }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

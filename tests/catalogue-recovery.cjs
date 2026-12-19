@@ -95,6 +95,37 @@ const {chromium} = require('playwright');
     const again = await more('/movie/');
     assert.equal((await more(again.next)).posts.length, 5, 'a cached first page retains a valid continuation');
     console.log('PASS degraded paging, retry, bounded duplicate pages, buffered titles and catalogue eviction');
+    await page.evaluate(() => {
+      FP.refresh();
+      let down = true;
+      FP.list = async url => {
+        if (new URL(url).hostname==='farsiplex.com') {
+          if (down) { down=false;throw Error('offline'); }
+          return {posts:[card('farsiplex','Recovered')]};
+        }
+        return {posts:[card('farsiland','Available')]};
+      };
+    });
+    assert.equal((await more('/movie/')).stale,true);
+    const recovered = await more('/movie/');
+    assert.equal(recovered.stale,false,'reopening a partial category retries the missing provider');
+    assert.equal(recovered.posts.length,2);
+    const late = await page.evaluate(async () => {
+      FP.refresh();
+      FP.list = url => new Promise(resolve => {
+        if (url.includes('farsiplex')) window.finishOld=()=>resolve({posts:[card('farsiplex','Old')],next:'https://farsiplex.com/movie/page/2/'});
+        else resolve({posts:[]});
+      });
+      const old = FP.catalogue('/movie/');
+      FP.refresh();
+      FP.list=async url=>({posts:[card(url.includes('farsiplex')?'farsiplex':'farsiland','New')]});
+      await FP.catalogue('/movie/');
+      finishOld();
+      await old.catch(()=>{});
+      return FP.catalogue('/explore/');
+    });
+    assert.equal(late.next,null,'previous fetch cannot set a stale paging cursor after refresh');
+    console.log('PASS provider recovery and refresh isolation');
     console.log('PASS search isolation, partial results, retry, concurrent queries and media types');
   } finally { await browser.close(); }
 })().catch(err => {console.error(err); process.exitCode = 1;});
