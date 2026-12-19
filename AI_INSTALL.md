@@ -1,6 +1,6 @@
 # Install FarsiPlex with an AI assistant
 
-This guide is for an AI assistant helping someone install this repository's community app on their own Samsung Tizen TV. The app requires Tizen 6.5 or later. Version 2.9.1 was installed over 2.9.0 on a Samsung QN55Q82BAFXZC. The TV confirmed the new version was running and visible. Catalog and playback availability depend on upstream providers.
+This guide is for an AI assistant helping someone install this repository's community app on their own Samsung Tizen TV. The app requires Tizen 6.5 or later. Version 2.9.2 passed browser and package checks. The last verified physical installation was 2.9.1 on a Samsung QN55Q82BAFXZC. Catalog and playback availability depend on upstream providers.
 
 The assistant needs terminal access on the user's computer. The user operates TV settings and completes Samsung account and certificate dialogs.
 
@@ -89,6 +89,6 @@ For a downloaded release widget, place the `.wgt` and `SHA256SUMS.txt` from the 
 
 Wait for installation success, then wait for the launch result. Confirm the application ID is `FarsiPlex1.FarsiPlex`. When the TV supports it, check `http://TV_IP:8001/api/v2/applications/FarsiPlex1.FarsiPlex` for the installed `version` and the `running` and `visible` flags. These flags cannot verify playback. Report the version and distinguish installer/launcher confirmation from on-screen playback testing.
 
-Guide the user to check the home screen, open a title, and try playback. Explain the remote controls in the README. For playback failures, try another listed quality or source while retaining saved progress.
+Guide the user through the home screen, search, and playback. For a quick search check, try the same title in English and Persian (for example, `Antik` and `آنتیک`). Press Down past the last keyboard row, then OK. Open a result, select **Source**, and try **Find this title on…**. Availability varies by catalog. Confirm that Back restores the results and then the query. Explain the remote controls in the README. For playback failures, try another listed quality or source while retaining saved progress.
 
 For installation failures, record the actual error and repair that stage. Common causes are a disconnected target, a distributor certificate missing this TV's DUID, installation permission, and an author mismatch. Retry installation and launch after repair. If a physical action is needed, identify that action and resume after the user completes it.
