@@ -5,6 +5,12 @@
   api.base = base;
   function text(n) { return n ? n.textContent.replace(/\s+/g, ' ').trim() : ''; }
   function url(u, origin) { if(!u || !String(u).trim()) return ''; try { var x = new URL(u, origin || base); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (_) { return ''; } }
+  function samePageOrigin(u,origin){
+    try{
+      var x=new URL(u);
+      return x.origin===new URL(origin,base).origin&&!x.username&&!x.password;
+    }catch(_){return false;}
+  }
   function pageUrl(u) { var x = new URL(u, base); if (['farsiplex.com','farsiland.com'].indexOf(x.hostname)<0) throw new Error('Unexpected catalogue address.'); return x.href; }
   function doc(html) { return new DOMParser().parseFromString(html, 'text/html'); }
   function request(u, body) {
@@ -52,7 +58,7 @@
   function headerDate(d){var n=d.querySelector('.data .extra > .date');if(!n)return null;var label=text(n),number=dateNumber(label);return number===null?null:{date:label,number:number};}
   var recoveredSeries={},episodeFeeds={};
   function canonical(u){return new URL(u,base).href.replace(/\/?$/,'/');}
-  function episodeRows(d,series){var seen={},out=[];Array.prototype.forEach.call(d.querySelectorAll('#seasons .episodiotitle a, #serie_contenido .episodiotitle a'),function(a){var u=url(a.getAttribute('href'),series.url);if(!u||new URL(u).hostname!==new URL(series.url).hostname||!/\/episodes?\/[^/]+\/?$/.test(new URL(u).pathname)||seen[u])return;seen[u]=true;var li=a.closest('li');out.push({seriesUrl:series.url,seriesTitle:series.title,url:u,title:text(a),image:li?picture(li):'',imageVariants:li?pictureVariants(li):[],date:li?text(li.querySelector('.date')):'',sub:li?text(li.querySelector('.numerando')):''});});return out;}
+  function episodeRows(d,series){var seen={},out=[];Array.prototype.forEach.call(d.querySelectorAll('#seasons .episodiotitle a, #serie_contenido .episodiotitle a'),function(a){var u=url(a.getAttribute('href'),series.url);if(!u||!samePageOrigin(u,series.url)||!/\/episodes?\/[^/]+\/?$/.test(new URL(u).pathname)||seen[u])return;seen[u]=true;var li=a.closest('li');out.push({seriesUrl:series.url,seriesTitle:series.title,url:u,title:text(a),image:li?picture(li,series.url):'',imageVariants:li?pictureVariants(li,series.url):[],date:li?text(li.querySelector('.date')):'',sub:li?text(li.querySelector('.numerando')):''});});return out;}
   // Some series pages omit their episode list. An episode's ALL link supplies
   // explicit parent identity; a similar title or slug alone is never sufficient.
   function recoverEpisodes(post){var key=canonical(post.url),saved=recoveredSeries[key];if(saved&&Date.now()-saved.time<120000)return saved.promise;var entry={time:Date.now(),promise:null};recoveredSeries[key]=entry;
@@ -63,30 +69,39 @@
   }
   api.dateInfo=function(post){return get(post.url).then(function(r){var d=doc(r.html);if(!d.querySelector('.data h1'))throw new Error('The website did not provide a usable title page. Please try Refresh.');var series=/\/tvshows?\//.test(post.url),episodes=series?episodeRows(d,post):[],result={header:headerDate(d),latest:latestEpisode(d),episodeCount:series?episodes.length:null};if(!series||episodes.length)return result;return recoverEpisodes(post).then(function(recovered){result.episodeCount=recovered.episodes.length;if(recovered.latest)result.latest=recovered.latest;return result;});});};
   api.headerDate=function(post){return get(post.url).then(function(r){return headerDate(doc(r.html));});};
-  function picture(node) { var im = node.querySelector('img[data-src], img'); return im ? url(im.getAttribute('data-src') || im.getAttribute('src') || '') : ''; }
-  function pictureVariants(node){var im=node.querySelector('img[data-srcset],img[srcset]');if(!im)return [];var origin=picture(node),out=[];(im.getAttribute('data-srcset')||im.getAttribute('srcset')||'').split(',').forEach(function(item){var m=item.trim().match(/^(\S+)\s+(\d+)w$/),u=m&&url(m[1]);if(u&&origin&&new URL(u).origin===new URL(origin).origin)out.push({url:u,width:+m[2]});});return out.sort(function(a,b){return a.width-b.width;});}
+  function picture(node,origin) { var im = node.querySelector('img[data-src], img'); return im ? url(im.getAttribute('data-src') || im.getAttribute('src') || '',origin) : ''; }
+  function pictureVariants(node,page){var im=node.querySelector('img[data-srcset],img[srcset]');if(!im)return [];var origin=picture(node,page),out=[];(im.getAttribute('data-srcset')||im.getAttribute('srcset')||'').split(',').forEach(function(item){var m=item.trim().match(/^(\S+)\s+(\d+)w$/),u=m&&url(m[1],page);if(u&&origin&&new URL(u).origin===new URL(origin).origin)out.push({url:u,width:+m[2]});});return out.sort(function(a,b){return a.width-b.width;});}
 
   function catalogue(d,origin) {
     var found = {}, posts = [];
     Array.prototype.forEach.call(d.querySelectorAll('article.item, .search-page .result-item'), function (a) {
       var link = a.querySelector('.data h3 a, .title a, h3 a, .poster a, .image a');
       if (!link) return; var href = url(link.getAttribute('href'),origin);
-      if (!href || !/\/(movies?|tvshows?|episodes?|season)\//.test(href) || found[href]) return;
+      if (!href || !samePageOrigin(href,origin) || !/^\/(movies?|tvshows?|episodes?|season)\/[^/]+/.test(new URL(href).pathname) || found[href]) return;
       found[href] = true;
       var title = text(a.querySelector('.data h3, .title, h3')) || (a.querySelector('img') || {}).alt || text(link);
       var summary = text(a.querySelector('.data > span, .metadata, .details')); var rating = text(a.querySelector('.rating'));if(/\/tvshows?\//.test(href))summary='Latest episode…';
-      posts.push({ url: href, title: title, image: picture(a), imageVariants:pictureVariants(a), sub: summary, fullTitle:(a.querySelector('img')||{}).alt||title, rating: Number(rating) > 0 ? rating : '' });
+      posts.push({ url: href, title: title, image: picture(a,origin), imageVariants:pictureVariants(a,origin), sub: summary, fullTitle:(a.querySelector('img')||{}).alt||title, rating: Number(rating) > 0 ? rating : '' });
     });
     return posts;
   }
   api.list = function (path) {
     var target=new URL(path,base),routes=window.FPRoutes,logical=!target.searchParams.has('s')&&((target.origin===base&&/^\/(explore|movie|tvshow)\/$/.test(target.pathname))||(target.origin==='https://farsiland.com'&&/^\/(iran-movie-2025|series-26)\/$/.test(target.pathname))),lastError,visited={};
-    function parse(r){var d=doc(r.html),next=d.querySelector('.pagination a.next, a.next.page-numbers'),current=d.querySelector('.pagination .current');
+    function parse(r){
+      if(!samePageOrigin(r.url,target.href))throw new Error('The catalogue redirected to another website.');
+      var d=doc(r.html),next=d.querySelector('.pagination a.next, a.next.page-numbers'),current=d.querySelector('.pagination .current');
       if(!next&&current){var sibling=current.nextElementSibling;if(sibling&&sibling.tagName==='A')next=sibling;}
       if(!next){var links=d.querySelectorAll('.pagination a');for(var i=0;i<links.length;i++)if(/next|›|»|chevron-right|arrow-right/i.test(links[i].outerHTML))next=links[i];}
       var result={posts:catalogue(d,r.url),next:next?url(next.getAttribute('href'),r.url):null};
-      if(routes&&logical&&!result.posts.length)throw new Error('The catalogue page did not contain titles.');
-      if(routes&&logical&&result.posts.length)routes.reportSuccess(target.href,r.url);
+      if(result.next&&(!samePageOrigin(result.next,r.url)||result.next===r.url||
+          new URL(result.next).searchParams.get('s')!==target.searchParams.get('s')))result.next=null;
+      if(routes&&logical){
+        var expected=/^\/(movie|iran-movie-2025)\/$/.test(target.pathname)?/^\/movies?\//:
+          /^\/(tvshow|series-26)\/$/.test(target.pathname)?/^\/tvshows?\//:null;
+        if(expected)result.posts=result.posts.filter(function(p){return expected.test(new URL(p.url).pathname);});
+        if(!result.posts.length||!routes.reportSuccess(target.href,r.url))
+          throw new Error('The catalogue page did not contain matching titles.');
+      }
       return result;
     }
     function attempt(candidates){var index=0;function next(){if(index>=candidates.length)return Promise.reject(lastError||new Error('No catalogue route is available.'));var candidate=candidates[index++];if(visited[candidate])return next();visited[candidate]=true;return get(candidate).then(parse).catch(function(error){lastError=error;return next();});}return next();}
@@ -105,15 +120,15 @@
   }
   api.catalogue=function(path,progress){var token=String(path).match(/^fp-series:(\d+):(\d+)$/);if(token){var snapshot=seriesSnapshots[token[1]];return snapshot?Promise.resolve(seriesPage(snapshot,+token[2])):Promise.reject(new Error('This catalogue has refreshed. Choose Refresh to load it again.'));}var u=new URL(path,base);if(u.pathname==='/tvshow/'&&!u.search)return sortedSeriesList(progress).then(function(s){return seriesPage(s,0);});if(/^\/movie\/(?:page\/\d+\/)?$/.test(u.pathname)&&!u.searchParams.has('s')){u.searchParams.set('orderby','date');u.searchParams.set('order','DESC');return api.list(u.href).then(function(r){r.sortLabel='Newest uploads first';return r;});}return api.list(path);};
   api.detail = function (post) { return get(post.url).then(function (r) {
-    var d = doc(r.html), p = { url: post.url, title: text(d.querySelector('.data h1, .epih1, h1')) || post.title, image: post.image || picture(d.querySelector('.poster') || d), detailImage: picture(d.querySelector('.poster') || d), plot: '', meta: Array.prototype.map.call(d.querySelectorAll('.data .extra > span:not(.date)'),function(n){return text(n);}).filter(Boolean).join(' · '), episodes: [], watch: null, seasons: [], seriesUrl:post.seriesUrl||null, seriesTitle:post.seriesTitle||null, nextEpisode:null };
+    var d = doc(r.html), p = { url: post.url, title: text(d.querySelector('.data h1, .epih1, h1')) || post.title, image: post.image || picture(d.querySelector('.poster') || d,r.url), detailImage: picture(d.querySelector('.poster') || d,r.url), plot: '', meta: Array.prototype.map.call(d.querySelectorAll('.data .extra > span:not(.date)'),function(n){return text(n);}).filter(Boolean).join(' · '), episodes: [], watch: null, seasons: [], seriesUrl:post.seriesUrl||null, seriesTitle:post.seriesTitle||null, nextEpisode:null };
     var published=headerDate(d);p.headerDate=published?published.date:null;p._releaseNumber=published?published.number:null;
     var latest=latestEpisode(d);p.latestEpisodeDate=latest?latest.date:null;p._latestNumber=latest?latest.number:null;
     var extra=Array.prototype.map.call(d.querySelectorAll('.data .extra > span:not(.date)'),function(n){return text(n);}).filter(Boolean);
     p.meta=(published?published.date:'Title date unavailable')+(extra.length?' · '+extra.join(' · '):'');if(window.CatalogueDates){CatalogueDates.apply(p);if(p.dateBasis==='episode')p.meta+=' · Latest episode: '+p.latestEpisodeDate;}
     Array.prototype.forEach.call(d.querySelectorAll('.pag_episodes a[href]'),function(a){var raw=a.getAttribute('href');if(!raw||raw==='#'||a.classList.contains('nonex'))return;var u=url(raw,p.url);if(!u||new URL(u).hostname!==new URL(p.url).hostname)return;if(/\/tvshows?\/[^/]+\/?$/.test(new URL(u).pathname)){p.seriesUrl=u;p.seriesTitle=a.getAttribute('title')||'Series';}else if(/^NEXT$/i.test(text(a))&&/\/episodes?\/[^/]+\/?$/.test(new URL(u).pathname)&&u!==p.url)p.nextEpisode={url:u,title:a.getAttribute('title')||'Next episode'};});
     var plot = d.querySelector('#info .wp-content, .wp-content'); if (plot) { var clean = plot.cloneNode(true); Array.prototype.forEach.call(clean.querySelectorAll('.galeria,script,style'), function (n) { n.remove(); }); p.plot = text(clean); }
-    p.cast=[];Array.prototype.forEach.call(d.querySelectorAll('#cast .person, .persons .person[itemprop="actor"]'),function(person){var name=text(person.querySelector('.name'))||((person.querySelector('meta[itemprop="name"]')||{}).content||'');if(name&&!p.cast.some(function(c){return c.name===name;}))p.cast.push({name:name,image:picture(person)});});p.cast=p.cast.slice(0,12);
-    p.related=[];var relatedSeen={};Array.prototype.forEach.call(d.querySelectorAll('#single_relacionados article, #single_relacionados .item, .related article'),function(item){var a=item.querySelector('a[href]'),u=a&&url(a.getAttribute('href'),r.url);if(!u||relatedSeen[u]||u===p.url||['farsiplex.com','farsiland.com'].indexOf(new URL(u).hostname)<0||!/^\/(movies?|tvshows?)\//.test(new URL(u).pathname))return;relatedSeen[u]=true;p.related.push({url:u,title:text(item.querySelector('h3,.title'))||(item.querySelector('img')||{}).alt||text(a),image:picture(item)});});
+    p.cast=[];Array.prototype.forEach.call(d.querySelectorAll('#cast .person, .persons .person[itemprop="actor"]'),function(person){var name=text(person.querySelector('.name'))||((person.querySelector('meta[itemprop="name"]')||{}).content||'');if(name&&!p.cast.some(function(c){return c.name===name;}))p.cast.push({name:name,image:picture(person,r.url)});});p.cast=p.cast.slice(0,12);
+    p.related=[];var relatedSeen={};Array.prototype.forEach.call(d.querySelectorAll('#single_relacionados article, #single_relacionados .item, .related article'),function(item){var a=item.querySelector('a[href]'),u=a&&url(a.getAttribute('href'),r.url);if(!u||relatedSeen[u]||u===p.url||['farsiplex.com','farsiland.com'].indexOf(new URL(u).hostname)<0||!/^\/(movies?|tvshows?)\//.test(new URL(u).pathname))return;relatedSeen[u]=true;p.related.push({url:u,title:text(item.querySelector('h3,.title'))||(item.querySelector('img')||{}).alt||text(a),image:picture(item,r.url)});});
     var bg=d.querySelector('.wallpaper img, .backdrop img, .galeria img');p.backdrop=bg?url(bg.getAttribute('data-src')||bg.getAttribute('src'),r.url):p.detailImage;
     var preview=d.querySelector('track[label*="thumbnail" i], track[kind="metadata"][src*="thumb"]');if(preview)p.previewTrack=url(preview.getAttribute('src'),r.url);
     var form = d.querySelector('form[id^="watch-"]');
@@ -124,11 +139,7 @@
       else {var publicForm=d.querySelector('form#watch'),action=publicForm&&url(publicForm.getAttribute('action'));if(action&&/^https:\/\/farsiland\.buzz\/redirect\.php\?id=[a-f0-9]+$/i.test(action))p.watch={provider:'farsiland',action:action};}
     }
     if(/\/episodes?\//.test(p.url)){var self=episodeRows(d,p).find(function(ep){return api.permalinkKey(ep.url)===api.permalinkKey(p.url);}),number=self&&String(self.sub).match(/^(\d+)\s*-\s*(\d+)$/);if(!number)number=p.title.match(/:\s*(\d+)x(\d+)\s*$/i);if(number){p.seasonNumber=+number[1];p.episodeNumber=+number[2];}}
-    var seen = {};
-    Array.prototype.forEach.call(/\/tvshows?\//.test(p.url)?d.querySelectorAll('#seasons .episodiotitle a, #serie_contenido .episodiotitle a'):[], function (a) {
-      var u = url(a.getAttribute('href'),p.url); if (!u || seen[u]) return; seen[u] = true; var li = a.closest('li');
-      p.episodes.push({ seriesUrl:p.url, seriesTitle:p.title, url: u, title: text(a), image: li ? picture(li) : '', date: li ? text(li.querySelector('.date')) : '', sub: li ? text(li.querySelector('.numerando')) : '' });
-    });
+    if(/\/tvshows?\//.test(p.url))p.episodes=episodeRows(d,p);
     p.episodes.sort(function(a,b){var x=String(a.sub).match(/^(\d+)\s*-\s*(\d+)$/),y=String(b.sub).match(/^(\d+)\s*-\s*(\d+)$/);return x&&y?(+y[1]-+x[1]||+y[2]-+x[2]):0;});
     Array.prototype.forEach.call(d.querySelectorAll('form[action*="/season"]'), function (f) { var id = f.querySelector('input[name="id"]'); if (id && /^\d+$/.test(id.value)) p.seasons.push({ id: id.value, title: text(f.closest('.se-c') && f.closest('.se-c').querySelector('.se-q')) || 'Season ' + (p.seasons.length + 1) }); });
     if(/\/tvshows?\//.test(p.url)&&!p.episodes.length&&!p.seasons.length)return recoverEpisodes(p).then(function(recovered){p.episodes=recovered.episodes;p.episodes.sort(function(a,b){var x=String(a.sub).match(/^(\d+)\s*-\s*(\d+)$/),y=String(b.sub).match(/^(\d+)\s*-\s*(\d+)$/);return x&&y?(+y[1]-+x[1]||+y[2]-+x[2]):0;});if(recovered.latest){p.latestEpisodeDate=recovered.latest.date;p._latestNumber=recovered.latest.number;if(window.CatalogueDates){CatalogueDates.apply(p);if(p.dateBasis==='episode')p.meta+=' · Latest episode: '+p.latestEpisodeDate;}}return p;});
@@ -136,7 +147,7 @@
   }); };
 
   api.nextEpisode=function(post){if(!/\/episodes?\//.test(post.url))return Promise.resolve(null);if(post.nextEpisode&&api.permalinkKey(post.nextEpisode.url)!==api.permalinkKey(post.url))return Promise.resolve(post.nextEpisode);if(!post.seriesUrl)return Promise.resolve(null);return api.detail({url:post.seriesUrl,title:post.seriesTitle||'Series'}).then(function(series){function canonical(u){return api.permalinkKey(new URL(u,base).href);}function number(ep){var m=String(ep.sub||'').match(/^(\d+)\s*-\s*(\d+)$/);return m?[+m[1],+m[2]]:null;}var current=series.episodes.find(function(ep){return canonical(ep.url)===canonical(post.url);}),n=current&&number(current);if(!n)return null;var ordered=series.episodes.filter(function(ep){var next=number(ep);return next&&(next[0]>n[0]||next[0]===n[0]&&next[1]>n[1]);});ordered.sort(function(a,b){var x=number(a),y=number(b);return x[0]-y[0]||x[1]-y[1];});return ordered[0]||null;});};
-  api.season = function (id) { return request(base + '/season/', 'id=' + encodeURIComponent(id)).then(function (r) { var d = doc(r.html), seen = {}, out = []; Array.prototype.forEach.call(d.querySelectorAll('a[href*="/episode/"]'), function (a) { var u = url(a.getAttribute('href')); if (!u || seen[u]) return; seen[u] = true; var li = a.closest('li, article'); out.push({ url: u, title: text(a) || (a.querySelector('img') || {}).alt || 'Episode', image: li ? picture(li) : '', date: li ? text(li.querySelector('.date')) : '', sub: li ? text(li.querySelector('.numerando')) : '' }); }); return out; }); };
+  api.season = function (id) { return request(base + '/season/', 'id=' + encodeURIComponent(id)).then(function (r) { var d = doc(r.html), seen = {}, out = []; Array.prototype.forEach.call(d.querySelectorAll('a[href*="/episode/"]'), function (a) { var u = url(a.getAttribute('href')); if (!u || seen[u]) return; seen[u] = true; var li = a.closest('li, article'); out.push({ url: u, title: text(a) || (a.querySelector('img') || {}).alt || 'Episode', image: li ? picture(li,r.url) : '', date: li ? text(li.querySelector('.date')) : '', sub: li ? text(li.querySelector('.numerando')) : '' }); }); return out; }); };
   api.sources = function (watch) {
     if(!watch||!/^\d+$/.test(String(watch.id||'')))return Promise.reject(new Error('The title page did not provide a valid video ID.'));
     // The public /play/ form now opens /play-live-now/. POST directly to
