@@ -47,4 +47,56 @@ run(async ({page,key}) => {
   assert.equal(await page.evaluate(()=>TVPlayer.paused),true);
   await stop();
   console.log('PASS rewind and pause persist on fallback');
+
+  await page.evaluate(()=>{
+    start(4);
+    events.oncurrentplaytime(90000);
+    document.querySelector('#player-controls [data-action=quality]').click();
+    document.querySelectorAll('#player-options-list button')[1].click();
+  });
+  await page.waitForFunction(()=>typeof finishQuality==='function');
+  await page.evaluate(()=>{events.onerror();finishQuality();});
+  assert.equal(await page.locator('#player-options').getAttribute('aria-busy'),'false','server failure must cancel the open quality request');
+  assert.equal(await page.locator('#player-options').isHidden(),true);
+  assert.equal(await page.evaluate(()=>opened[opened.length-1]),'backup');
+  await page.evaluate(()=>{window.finishQuality=null;events.onerror();});
+  await page.waitForFunction(()=>!!window.finishQuality);
+  await page.evaluate(()=>finishQuality());
+  assert.equal(await page.evaluate(()=>opened[opened.length-1]),'B');
+  await page.evaluate(()=>{window.finishQuality=null;events.onerror();});
+  await page.waitForFunction(()=>!!window.finishQuality);
+  await page.evaluate(()=>finishQuality());
+  assert.equal(await page.evaluate(()=>opened[opened.length-1]),'C');
+  await page.evaluate(()=>events.onerror());
+  assert.match(await page.locator('#player-status').textContent(),/unavailable/i);
+  await page.evaluate(()=>events.onstreamcompleted());
+  assert.equal(await page.evaluate(()=>TVPlayer.open),true,'late completion from a failed source must be ignored');
+  await key(13);
+  assert.equal(await page.locator('#player-options').isVisible(),true,'OK offers manual recovery after automatic fallback');
+  await stop();
+  console.log('PASS quality selection during server failure cancels cleanly and subsequent errors recover');
+
+  await page.evaluate(()=>{
+    window.finishQuality=null;
+    start(5,0,['only']);
+    document.querySelector('#player-controls [data-action=quality]').click();
+    events.onerror();
+  });
+  await page.waitForFunction(()=>!!window.finishQuality);
+  assert.equal(await page.locator('#player-options').isHidden(),true,'recovery must own the current source');
+  await stop();
+  await page.evaluate(()=>finishQuality());
+  assert.equal(await page.evaluate(()=>TVPlayer.open),false);
+
+  await page.evaluate(()=>{
+    window.delaySeek=true;window.finishSeek=null;
+    start(6);
+    events.oncurrentplaytime(200000);
+    TVPlayer.key(39);
+  });
+  await page.waitForFunction(()=>!!window.finishSeek);
+  await page.evaluate(()=>{TVPlayer.key(413);events.onerror();finishSeek();});
+  assert.equal(await page.evaluate(()=>TVPlayer.open),false,'Stop must win over a simultaneous seek failure');
+  assert.equal(await position(6),200);
+  console.log('PASS cancellation while recovering or exiting a seek');
 }).catch(err=>{console.error(err);process.exitCode=1;});
