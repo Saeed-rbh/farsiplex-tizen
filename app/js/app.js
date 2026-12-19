@@ -102,7 +102,7 @@
   function drawList(s) {
     // Redrawing invalidates the previous view's request and loading indicator.
     s._morePending=false;
-    if(s.resume)s.posts=WatchHistory.continueList();if(s.path==='/explore/'){drawHome(s);return;}recentCatalogue=s.posts;
+    if(s.resume)s.posts=WatchHistory.continueList();if(s.saved)s.posts=savedItems();if(s.path==='/explore/'){drawHome(s);return;}recentCatalogue=s.posts;
     resetView(s.title); screen = s; var scroll = el('div','grid-scroll'), episodeMode=s.posts.length&&s.posts.every(function(p){return kind(p)==='Episode';}), grid = el('div',s.resume?'grid resume-grid':episodeMode?'grid episode-grid':'grid'); if(s.path==='/explore/'){var unfinished=WatchHistory.list().slice(0,6);if(unfinished.length){var section=el('section','continue-section');section.appendChild(el('h3','continue-heading','Continue watching'));var row=el('div','continue-row');unfinished.forEach(function(p,i){var card=tile(p,i);continueArt(card,p);card.dataset.grid='continue';row.appendChild(card);});section.appendChild(row);scroll.appendChild(section);scroll.appendChild(el('h3','browse-heading','Discover'));}}scroll.appendChild(grid); $('view').appendChild(scroll);
     s.posts.forEach(function (p,i) {if(kind(p)==='Series')CatalogueDates.apply(p);var card=tile(p,i);if(s.resume)continueArt(card,p);grid.appendChild(card); });
     var reload = button('Refresh',function () { if (s.path) {if(FP.refresh)FP.refresh();loadList(s.path,s.title,false);} else if(s.resume)continueWatching();else saved(); }); $('tools').appendChild(reload);
@@ -207,14 +207,43 @@
       note(e.message+(s.home?' · Press Right at the end to retry.':' · Press Down at the end to retry.'));
     });
   }
-  function savedItems() { try { var a=(window.FPStore?FPStore.read('farsiplex.saved',[]):JSON.parse(localStorage.getItem('farsiplex.saved')||'[]'));return Array.isArray(a)?a.filter(function(p){return !FP.hasEpisodes||FP.hasEpisodes(p);}):[]; } catch (_) { return []; } }
-  function save(p,b) { var a=savedItems(),i=a.findIndex(function (x) { return x.url===p.url; }); if(i>=0)a.splice(i,1);else a.unshift({url:p.url,title:p.title,image:p.image,sub:p.meta||''});try{localStorage.setItem('farsiplex.saved',JSON.stringify(a.slice(0,100)));b.textContent=i>=0?'♡ Save':'♥ Saved';}catch(_){note('Could not save this title.');} }
-  function saved() { drawList({kind:'list',title:'Saved titles',posts:savedItems(),path:null,next:null,index:0}); }
+  function savedRecords(){
+    var a;
+    try{a=window.FPStore?FPStore.read('farsiplex.saved',[]):JSON.parse(localStorage.getItem('farsiplex.saved')||'[]');}
+    catch(_){return [];}
+    var seen=Object.create(null);
+    return Array.isArray(a)?a.filter(function(p){
+      if(!p||typeof p.title!=='string'||typeof p.url!=='string'||!/^https?:\/\/(?:farsiplex|farsiland)\.com\//.test(p.url))return false;
+      var key=FP.permalinkKey(p.url);
+      if(seen[key])return false;
+      seen[key]=true;return true;
+    }):[];
+  }
+  function savedItems(){
+    // Episode availability is temporary. Never write a filtered display list
+    // back to storage or let catalogue hydration mutate the stored records.
+    return savedRecords().map(function(p){return Object.assign({},p);}).filter(function(p){
+      return !FP.hasEpisodes||FP.hasEpisodes(p);
+    });
+  }
+  function savedIndex(records,p){
+    var key=FP.permalinkKey(p.url);
+    return records.findIndex(function(x){return FP.permalinkKey(x.url)===key;});
+  }
+  function save(p,b){
+    var a=savedRecords(),i=savedIndex(a,p);
+    if(i>=0)a.splice(i,1);else a.unshift({url:p.url,title:p.title,image:p.image,sub:p.meta||''});
+    try{
+      localStorage.setItem('farsiplex.saved',JSON.stringify(a.slice(0,100)));
+      b.textContent=i>=0?'♡ Save':'♥ Saved';
+    }catch(_){note('Could not save this title.');}
+  }
+  function saved(){drawList({kind:'list',title:'Saved titles',saved:true,path:null,next:null,index:0});}
   function continueWatching(){drawList({kind:'list',title:'Continue watching',resume:true,posts:WatchHistory.continueList(),path:null,next:null,index:0});}
   function renderDetail(s) {
     resetView(pageTitle(s.post)); screen=s;document.body.classList.add('detail-screen');backdrop(s.post,true); var p=s.post,d=el('div',s.post.episodes.length?'details series-details':'details'),top=el('div','detail-top'),im=image(p,'detail-poster');top.appendChild(im);var copy=el('div','detail-copy');copy.appendChild(el('h3','',p.title));copy.appendChild(el('div','detail-meta',p.meta));copy.appendChild(el('div','plot',p.plot||'No description available.'));var actions=el('div','actions');
     TVExperience.updateFollow(p);var progress=WatchHistory.get(p.url);if(p.watch){actions.appendChild(button(progress?'▶ Resume '+WatchHistory.time(progress.position):'▶ Watch',function(){chooseSources(p,progress?progress.position:0);},'action'));if(progress)actions.appendChild(button('Start over',function(){chooseSources(p,0);},'action secondary'));}else if(p.episodes.length){var start=seriesStart(p);if(start.episode)actions.appendChild(button(start.progress?'▶ Resume '+start.episode.title:'▶ Play '+start.episode.title,function(){openEpisode(start.episode);},'action primary-play'));}
-    if(p.episodes.length){actions.appendChild(button('Episode options',function(){var start=seriesStart(p);if(start.episode)openEpisode(start.episode,{forceChoice:true});},'action secondary'));var follow=button(TVExperience.isFollowing(p)?'✓ Following':'+ Follow series',function(){if(TVExperience.toggleFollow(p)){TVExperience.updateFollow(p);follow.textContent=TVExperience.isFollowing(p)?'✓ Following':'+ Follow series';}},'action secondary');actions.appendChild(follow);}var has=savedItems().some(function(x){return x.url===p.url;}),saveB=button(has?'♥ Saved':'♡ Save',function(){save(p,saveB);},'action secondary');actions.appendChild(saveB);if(window.TitleProviders)actions.appendChild(button('Source: '+TitleProviders.label(p),function(){providerModal(p,function(selected){renderDetail({kind:'detail',post:selected});});},'action secondary'));if(p.watch)actions.appendChild(button('Choose quality',function(){chooseSources(p,progress?progress.position:0,true);},'action secondary'));copy.appendChild(actions);if(p.cast&&p.cast.length)copy.appendChild(el('div','cast-line','Cast: '+p.cast.map(function(c){return c.name;}).join(' · ')));top.appendChild(copy);d.appendChild(top);
+    if(p.episodes.length){actions.appendChild(button('Episode options',function(){var start=seriesStart(p);if(start.episode)openEpisode(start.episode,{forceChoice:true});},'action secondary'));var follow=button(TVExperience.isFollowing(p)?'✓ Following':'+ Follow series',function(){if(TVExperience.toggleFollow(p)){TVExperience.updateFollow(p);follow.textContent=TVExperience.isFollowing(p)?'✓ Following':'+ Follow series';}},'action secondary');actions.appendChild(follow);}var has=savedIndex(savedRecords(),p)>=0,saveB=button(has?'♥ Saved':'♡ Save',function(){save(p,saveB);},'action secondary');actions.appendChild(saveB);if(window.TitleProviders)actions.appendChild(button('Source: '+TitleProviders.label(p),function(){providerModal(p,function(selected){renderDetail({kind:'detail',post:selected});});},'action secondary'));if(p.watch)actions.appendChild(button('Choose quality',function(){chooseSources(p,progress?progress.position:0,true);},'action secondary'));copy.appendChild(actions);if(p.cast&&p.cast.length)copy.appendChild(el('div','cast-line','Cast: '+p.cast.map(function(c){return c.name;}).join(' · ')));top.appendChild(copy);d.appendChild(top);
     if(p.episodes.length){d.appendChild(el('h3','episode-heading','Episodes'));d.appendChild(seasonTabs(p.episodes,s.season||0,function(n){s.season=n;s.buttonIndex=0;renderDetail(s);focus($('view').querySelector('[data-season="'+n+'"]'));}));var eps=el('div','episodes');p.episodes.filter(function(ep){return !s.season||TVUI.season(ep)===s.season;}).forEach(function(ep,i){var b=episodeCard(ep,i,function(card){focus(card);detail(ep,true,true);});eps.appendChild(b);});d.appendChild(eps);}
     if(p.seasons.length){d.appendChild(el('h3','episode-heading','Seasons'));p.seasons.forEach(function(season){d.appendChild(button(season.title,function(){var my=sequence;var token=loading('Loading episodes…');FP.season(season.id).then(function(posts){if(my!==sequence)return;push();drawList({kind:'list',title:season.title,posts:posts,next:null,index:0});}).catch(function(e){if(my!==sequence)return;loaded(token);note(e.message);});},'action secondary'));});}
     if(progress)actions.appendChild(button('Remove progress',function(){WatchHistory.remove(p.url);renderDetail(s);},'action secondary'));
