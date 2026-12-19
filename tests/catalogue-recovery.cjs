@@ -9,6 +9,7 @@ const {chromium} = require('playwright');
     const page = await browser.newPage();
     const script = name => page.addScriptTag({path: path.join(__dirname, '../app/js', name + '.js')});
     await script('source');
+    await script('search');
     await script('date-policy');
     await page.evaluate(() => {
       window.FL_CATALOGUE = {movies: [], series: [], fpMovies: [], fpSeries: []};
@@ -55,6 +56,19 @@ const {chromium} = require('playwright');
         const page = u.pathname.includes('page');
         const next = u.origin + '/page/2/?s=' + q;
         calls.push(url);
+        if (q === 'split') {
+          if (!page) return {posts: fp ? cards(20,'A') : [], next};
+          return {posts: fp ? [] : cards(20,'A').concat(cards(1,'Z'))};
+        }
+        if (q === 'emptySeries' || q === 'unknownSeries') {
+          const row = card(site, q, fp ? 'tvshow' : 'tvshows');
+          if (fp) row.episodeCount = null;
+          FP.dateInfo = async () => {
+            if (q === 'unknownSeries') throw Error('offline');
+            return {episodeCount:0};
+          };
+          return {posts:[row]};
+        }
         if (q === 'partial') {
           if (!page) return {posts: fp ? cards(20, 'A') : [], next};
           if (!fp) return {posts: cards(2, 'B')};
@@ -73,6 +87,13 @@ const {chromium} = require('playwright');
       };
     });
     const more = n => page.evaluate(n => FP.catalogue(n), n);
+    const duplicates = await more((await results('split')).next);
+    assert.deepEqual(duplicates.posts.map(p => p.title), ['Z0'], 'matches on a later page stay merged');
+    for (const q of ['emptySeries','unknownSeries']) {
+      const backup = await results(q);
+      assert.equal(backup.posts.length, 1);
+      assert.match(backup.posts[0].url, /farsiland/, 'preserve the other provider’s available episodes');
+    }
     const first = await results('partial');
     const second = await more(first.next);
     assert.deepEqual(second.posts.map(p => p.title), ['B0','B1']);

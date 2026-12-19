@@ -45,9 +45,28 @@
   function releaseDates(posts){posts.forEach(hydrate);var queue=posts.slice(0,20).filter(function(p){return !p.headerDate||isSeries(p)&&p.episodeCount===null;}),i=0;function worker(){if(i>=queue.length)return Promise.resolve();if(window.FPWork&&FPWork.paused())return FPWork.background(worker);if(window.FPWork)FPWork.order(queue,i);var p=queue[i++];return api.dateInfo(p).then(function(d){assignDates(p,d);},function(){}).then(worker);}return Promise.all([worker(),worker(),worker()]);}
   function eligible(p){return !isSeries(p)||p.episodeCount!==0&&!p._episodeCheckFailed;}
   function mergeTitles(fp,fl){fp.forEach(hydrate);fl.forEach(hydrate);var alternatives={};fl.forEach(function(p){alternatives[titleKey(p)]=p;});fp=fp.map(function(p){var alt=alternatives[titleKey(p)];return isSeries(p)&&p.episodeCount===0&&alt&&alt.episodeCount!==0?alt:p;});var split=dedupe(fp,fl);return split.primary.concat(split.extras);}
-  function prepareSlice(id,start){var state=states[id];if(!state)return Promise.reject(new Error('Choose Refresh to reload the catalogue.'));state.posts=state.posts.filter(eligible);var candidates=state.posts.slice(start,start+20),queue=candidates.filter(function(p){hydrate(p);return isSeries(p)&&p.episodeCount===null;}),i=0;
-    function worker(){if(i>=queue.length)return Promise.resolve();if(window.FPWork&&FPWork.paused())return FPWork.background(worker);if(window.FPWork)FPWork.order(queue,i);var p=queue[i++];return api.dateInfo(p).then(function(d){assignDates(p,d);},function(){if(!state.stale)p._episodeCheckFailed=true;}).then(worker);}
-    return Promise.all([worker(),worker(),worker()]).then(function(){var hadEmpty=candidates.some(function(p){return !eligible(p);});state.posts=state.posts.filter(eligible);return hadEmpty?prepareSlice(id,start):slice(id,start);});
+  function prepareSlice(id,start){
+    var state=states[id];
+    if(!state)return Promise.reject(new Error('Choose Refresh to reload the catalogue.'));
+    function available(p) {
+      return !eligible(p) && state.alternates && state.alternates[p.url] || p;
+    }
+    state.posts=state.posts.map(available).filter(eligible);
+    var candidates=state.posts.slice(start,start+20);
+    var queue=candidates.filter(function(p){hydrate(p);return isSeries(p)&&p.episodeCount===null;}),i=0;
+    function worker(){
+      if(i>=queue.length)return Promise.resolve();
+      if(window.FPWork&&FPWork.paused())return FPWork.background(worker);
+      if(window.FPWork)FPWork.order(queue,i);
+      var p=queue[i++];
+      return api.dateInfo(p).then(function(d){assignDates(p,d);},function(){
+        if(!state.stale || state.alternates && state.alternates[p.url])p._episodeCheckFailed=true;
+      }).then(worker);
+    }
+    return Promise.all([worker(),worker(),worker()]).then(function(){
+      // A matching series on the other site can still have usable episodes.
+      return candidates.some(function(p){return !eligible(p);}) ? prepareSlice(id,start) : slice(id,start);
+    });
   }
   api.recordDateInfo=assignDates;
   api.hasEpisodes=function(p){hydrate(p);return !isSeries(p)||p.episodeCount!==0&&!p._episodeCheckFailed;};
@@ -62,24 +81,62 @@
       return {posts:[],next:null,failed:true};
     });
   }
-  function search(path){
-    var primary=new URL(path,api.base),fl='https://farsiland.com/?s='+encodeURIComponent(primary.searchParams.get('s'));
-    return Promise.all([readPage(primary.href),readPage(fl)]).then(function(r){
-      if(r[0].failed&&r[1].failed)throw new Error('Search sources are unavailable. Please try again.');
-      // Only a matching live result can displace an alternate. Provider health
-      // belongs to this query, including when two searches finish out of order.
-      snapshot(mergeTitles(r[0].posts,r[1].posts),'Both sources');
-      var id=serial,state=states[id];
-      state.stale=!!(r[0].failed||r[1].failed);
-      state.offline=false;
-      state.search=true;
-      state.remote=[primary.href,fl].map(function(url,i){
-        var c={seen:{}};
-        advanceCursor(c,url,r[i].next);
-        return c;
-      });
-      return prepareSlice(id,0);
+  function addSearchPost(state, post, out) {
+    var id = api.permalinkKey(post.url);
+    if (state.urls[id]) return;
+    state.urls[id] = true;
+    hydrate(post);
+    var category = isSeries(post) ? 'series' : /\/movies?\//.test(post.url) ? 'movie' : '';
+    if (!category) { out.push(post); return; }
+    var key = category + ':' + (FPSearch.canonical(post) || post.url);
+    var group = state.titles[key] || (state.titles[key] = []);
+    var matches = group.filter(function (other) {
+      return new URL(other.url).origin !== new URL(post.url).origin && !FPSearch.conflict(other,post);
     });
+    // Ambiguous matches must remain separate. A verified alternate can replace
+    // a series that has no episodes or whose detail check is unavailable.
+    if (matches.length === 1 && !state.alternates[matches[0].url]) {
+      state.alternates[matches[0].url] = post;
+      return;
+    }
+    group.push(post);
+    out.push(post);
+  }
+
+  async function search(path) {
+    var terms = FPSearch.terms(new URL(path,api.base).searchParams.get('s'));
+    if (!terms.length) throw new Error('Enter a title to search.');
+    var urls, results;
+    for (var i=0; i<terms.length; i++) {
+      var query = '/?s=' + encodeURIComponent(terms[i]);
+      urls = [api.base + query, 'https://farsiland.com' + query];
+      results = await Promise.all(urls.map(readPage));
+      if (results.every(function(r){return r.failed;}))
+        throw new Error('Search sources are unavailable. Please try again.');
+      if (results.some(function(r){return r.posts.length || r.next;})) break;
+    }
+    var state = snapshot([], 'Both sources'), id = serial;
+    state.stale = results.some(function(r){return r.failed;});
+    state.offline = false;
+    state.search = true;
+    state.urls = Object.create(null);
+    state.titles = Object.create(null);
+    state.alternates = Object.create(null);
+    state.remote = results.map(function(r, index){
+      var c = {seen:{}};
+      advanceCursor(c,urls[index],r.next);
+      r.posts.forEach(function(p){addSearchPost(state,p,state.posts);});
+      return c;
+    });
+    var target = FPSearch.key(terms[Math.min(i,terms.length-1)]), direct = [], related = [];
+    function exact(p) { return p && FPSearch.names(p).some(function(s){return FPSearch.key(s)===target;}); }
+    state.posts.forEach(function(p){
+      // Retain the translated name's ranking when its card was merged into the primary result.
+      var list = exact(p) || exact(state.alternates[p.url]) ? direct : related;
+      list.push(p);
+    });
+    state.posts = direct.concat(related);
+    return prepareSlice(id,0);
   }
   // Later website pages are requested only after the user chooses Load more.
   // Keep the displayed prefix stable; date-sort newly found titles with the tail.
@@ -105,12 +162,13 @@
       if(!remote.length||state.search&&state.posts.length-start>=20)return prepareSlice(id,start);
       return Promise.all(remote.map(function(c){return readPage(c.next);})).then(function(results){
         var prefix=state.posts.slice(0,start),tail=state.posts.slice(start),seen={},failed=false;
-        state.posts.forEach(function(p){seen[titleKey(p)]=true;});
+        if(!state.search)state.posts.forEach(function(p){seen[titleKey(p)]=true;});
         results.forEach(function(r,i){
           var c=remote[i];
           if(r.failed){failed=true;return;} // Leave this provider's cursor retryable.
           advanceCursor(c,c.next,r.next);
           r.posts.forEach(function(p){
+            if(state.search){addSearchPost(state,p,tail);return;}
             var key=titleKey(p);
             if(!seen[key]){seen[key]=true;tail.push(hydrate(p));}
           });

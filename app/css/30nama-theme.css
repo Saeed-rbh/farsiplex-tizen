@@ -106,6 +106,10 @@ body.detail-screen #scrim {
 .key { background: var(--button-dark-glass); }
 .key.wide { color: var(--action-icon); }
 .key.wide.focus { color: var(--focus-ink); }
+.search-box input.focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent); }
+.key[data-search-action="submit"]:not(.focus) {
+  color: var(--accent-ink); background: var(--button-accent-glass); border-color: transparent;
+}
 .empty, #notice {
   color: var(--text-2); background: var(--action-surface);
   border-color: var(--glass-edge); box-shadow: var(--glass-shadow);

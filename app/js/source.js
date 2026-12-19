@@ -99,7 +99,27 @@
       found[href] = true;
       var title = text(a.querySelector('.data h3, .title, h3')) || (a.querySelector('img') || {}).alt || text(link);
       var summary = text(a.querySelector('.data > span, .metadata, .details')); var rating = text(a.querySelector('.rating'));if(/\/tvshows?\//.test(href))summary='Latest episode…';
-      posts.push({ url: href, title: title, image: picture(a,origin), imageVariants:pictureVariants(a,origin), sub: summary, fullTitle:(a.querySelector('img')||{}).alt||title, rating: Number(rating) > 0 ? rating : '' });
+      var posterTitle = (a.querySelector('img') || {}).alt || '';
+      var post = {url:href, title:title, image:picture(a,origin), imageVariants:pictureVariants(a,origin),
+        sub:summary, fullTitle:posterTitle || title, rating:Number(rating) > 0 ? rating : ''};
+      var cardDate = text(a.querySelector('.data > .date, .data > .year'));
+      var cardYear = cardDate.match(/(?:^|,\s*)((?:19|20)\d{2})$/);
+      if (cardYear) post.listedYear = +cardYear[1];
+      if (a.classList.contains('result-item')) {
+        // Farsiland puts translations in the link and the catalog name in a sibling span.
+        var label = text(a.querySelector('.title a'));
+        var shortTitle = text(a.querySelector('.title > span'));
+        var year = text(a.querySelector('.meta .year, .metadata .year, .year'));
+        if (/^(19|20)\d{2}$/.test(year)) post.listedYear = +year;
+        if (shortTitle || label.indexOf('/') >= 0) {
+          post.aliases = label.split(/\s*\/\s*/).filter(Boolean);
+          post.title = shortTitle || posterTitle || title;
+        }
+        if (shortTitle) post.fullTitle = shortTitle;
+        // The details container can also include the entire synopsis.
+        if (/\/movies?\//.test(href)) post.sub = post.listedYear ? String(post.listedYear) : '';
+      }
+      posts.push(post);
     });
     return posts;
   }
@@ -146,10 +166,18 @@
   api.detail = function (post) { return get(post.url).then(function (r) {
     var d = doc(r.html), p = { url: post.url, title: text(d.querySelector('.data h1, .epih1, h1')) || post.title, image: post.image || picture(d.querySelector('.poster') || d,r.url), detailImage: picture(d.querySelector('.poster') || d,r.url), plot: '', meta: Array.prototype.map.call(d.querySelectorAll('.data .extra > span:not(.date)'),function(n){return text(n);}).filter(Boolean).join(' · '), episodes: [], watch: null, seasons: [], seriesUrl:post.seriesUrl||null, seriesTitle:post.seriesTitle||null, nextEpisode:null };
     var published=headerDate(d);p.headerDate=published?published.date:null;p._releaseNumber=published?published.number:null;
+    p.hasPublishedTitle = !!text(d.querySelector('.data h1, .epih1, h1'));
+    if (post.listedYear) p.listedYear=post.listedYear;
+    Array.prototype.some.call(d.querySelectorAll('.sbox .custom_fields'),function(field){
+      var m=text(field).match(/^Original title\s*:?\s*(.+)$/i);
+      if(!m)return false;
+      p.originalTitle=m[1].trim();
+      return true;
+    });
     var latest=latestEpisode(d);p.latestEpisodeDate=latest?latest.date:null;p._latestNumber=latest?latest.number:null;
     var extra=Array.prototype.map.call(d.querySelectorAll('.data .extra > span:not(.date)'),function(n){return text(n);}).filter(Boolean);
     p.meta=(published?published.date:'Title date unavailable')+(extra.length?' · '+extra.join(' · '):'');if(window.CatalogueDates){CatalogueDates.apply(p);if(p.dateBasis==='episode')p.meta+=' · Latest episode: '+p.latestEpisodeDate;}
-    Array.prototype.forEach.call(d.querySelectorAll('.pag_episodes a[href]'),function(a){var raw=a.getAttribute('href');if(!raw||raw==='#'||a.classList.contains('nonex'))return;var u=url(raw,p.url);if(!u||new URL(u).hostname!==new URL(p.url).hostname)return;if(/\/tvshows?\/[^/]+\/?$/.test(new URL(u).pathname)){p.seriesUrl=u;p.seriesTitle=a.getAttribute('title')||'Series';}else if(/^NEXT$/i.test(text(a))&&/\/episodes?\/[^/]+\/?$/.test(new URL(u).pathname)&&u!==p.url)p.nextEpisode={url:u,title:a.getAttribute('title')||'Next episode'};});
+    Array.prototype.forEach.call(d.querySelectorAll('.pag_episodes a[href]'),function(a){var raw=a.getAttribute('href');if(!raw||raw==='#'||a.classList.contains('nonex'))return;var u=url(raw,p.url);if(!u||new URL(u).hostname!==new URL(p.url).hostname)return;if(/\/tvshows?\/[^/]+\/?$/.test(new URL(u).pathname)){p.seriesUrl=u;p.seriesTitle=a.getAttribute('title')||p.seriesTitle||'Series';}else if(/^NEXT$/i.test(text(a))&&/\/episodes?\/[^/]+\/?$/.test(new URL(u).pathname)&&u!==p.url)p.nextEpisode={url:u,title:a.getAttribute('title')||'Next episode'};});
     var plot = d.querySelector('#info .wp-content, .wp-content'); if (plot) { var clean = plot.cloneNode(true); Array.prototype.forEach.call(clean.querySelectorAll('.galeria,script,style'), function (n) { n.remove(); }); p.plot = text(clean); }
     p.cast=[];Array.prototype.forEach.call(d.querySelectorAll('#cast .person, .persons .person[itemprop="actor"]'),function(person){var name=text(person.querySelector('.name'))||((person.querySelector('meta[itemprop="name"]')||{}).content||'');if(name&&!p.cast.some(function(c){return c.name===name;}))p.cast.push({name:name,image:picture(person,r.url)});});p.cast=p.cast.slice(0,12);
     p.related=[];var relatedSeen={};Array.prototype.forEach.call(d.querySelectorAll('#single_relacionados article, #single_relacionados .item, .related article'),function(item){var a=item.querySelector('a[href]'),u=a&&url(a.getAttribute('href'),r.url);if(!u||relatedSeen[u]||u===p.url||['farsiplex.com','farsiland.com'].indexOf(new URL(u).hostname)<0||!/^\/(movies?|tvshows?)\//.test(new URL(u).pathname))return;relatedSeen[u]=true;p.related.push({url:u,title:text(item.querySelector('h3,.title'))||(item.querySelector('img')||{}).alt||text(a),image:picture(item,r.url)});});
