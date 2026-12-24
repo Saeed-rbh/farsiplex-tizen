@@ -4,7 +4,7 @@ Browse Persian movies and series from your sofa with an unofficial FarsiPlex app
 
 The interface combines FarsiPlex blue accents, dark gradient backgrounds, large artwork, and clear focus indicators. A compact navigation rail keeps browsing close at hand, while title pages bring the synopsis, episodes, resume action, and source choices together.
 
-**Source version 2.9.2** · **Samsung Tizen 6.5+** · [Download 2.9.2](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.2) · [Installation guide](#install-it-on-your-tv) · [Install with an AI assistant](AI_INSTALL.md)
+**Source version 2.9.3** · **Samsung Tizen 6.5+** · [Download 2.9.3](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.3) · [Installation guide](#install-it-on-your-tv) · [Install with an AI assistant](AI_INSTALL.md)
 
 ## A look at the interface
 
@@ -45,6 +45,13 @@ These browser previews show the search keyboards in 2.9.2 and the main interface
 
 Catalog listings, sources, qualities, and playback availability depend on upstream services. This is a community project and is not an official FarsiPlex or Samsung app.
 
+## Movie playback and episode lookup in 2.9.3
+
+- **Farsiland movies.** If the player returns incomplete links, the app checks the matching movie in FarsiPlex’s public player directory. It accepts only a Farsiland-hosted video at the requested quality. The selected source stays on Farsiland.
+- **Episode lookup.** If the other provider has no verified match, the dialog names that provider and moves focus back to the current source. Press OK to continue there.
+
+All 43 browser regression programs passed on Chromium 85. All eight quality options across *Allergy*, *Antik* and *Tehran Kenaret* returned MP4 headers from Farsiland. A Samsung TV confirmed that 2.9.3 was running and visible after the update. Actual video playback on the TV remains unverified.
+
 ## Search and source switching in 2.9.2
 
 **Search both catalogs.** Press Play/Pause while browsing and choose **Search**. Select **فارسی** or **English** on the bottom row to switch keyboards. Move down past the last row of letters and numbers to highlight **Search**, then press **OK**. Press **Back** to edit your query.
@@ -54,7 +61,7 @@ Catalog listings, sources, qualities, and playback availability depend on upstre
 
 **Find an open title on the other source.** Open a movie or series, select **Source**, and choose the provider labeled **Find this title on…**. For an episode, choose **Find this episode on…**. The app checks the title and type, compares dates, and matches the season and episode. If it cannot verify a match, it leaves you on the original source. Press **Back** to cancel a lookup.
 
-All 42 browser regression programs passed on Chromium 85 and Chrome 159. Separate browser checks using the signed widget and live catalog data covered 11 search cases and 16 source lookups on each browser. These checks stopped before video playback. Version 2.9.2 has not been tested on a physical TV.
+All 42 browser regression programs passed on Chromium 85 and Chrome 159. Separate browser checks using the signed widget and live catalog data covered 11 search cases and 16 source lookups on each browser. These checks stopped before video playback. A Samsung TV later confirmed installation and launch of 2.9.2.
 
 ## Fixes in 2.9.1
 
@@ -101,15 +108,15 @@ Version 2.8.0 passed all 24 browser regression programs on Chromium 85 and 13 pr
 |---|---|
 | Ask an AI assistant to handle terminal steps and guide TV setup | [AI installation guide](AI_INSTALL.md) |
 | Build and sign the app for your own TV | [Step-by-step setup below](#install-it-on-your-tv) |
-| Download the signed widget and checksum | [Version 2.9.2 release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.2) |
+| Download the signed widget and checksum | [Version 2.9.3 release](https://github.com/Saeed-rbh/farsiplex-tizen/releases/tag/v2.9.3) |
 
-Download [FarsiPlex-2.9.2-Glass-SIGNED.wgt](https://github.com/Saeed-rbh/farsiplex-tizen/releases/download/v2.9.2/FarsiPlex-2.9.2-Glass-SIGNED.wgt) and [SHA256SUMS.txt](https://github.com/Saeed-rbh/farsiplex-tizen/releases/download/v2.9.2/SHA256SUMS.txt) to the same folder. Verify the download from that folder before you install it.
+Download [FarsiPlex-2.9.3-Glass-SIGNED.wgt](https://github.com/Saeed-rbh/farsiplex-tizen/releases/download/v2.9.3/FarsiPlex-2.9.3-Glass-SIGNED.wgt) and [SHA256SUMS.txt](https://github.com/Saeed-rbh/farsiplex-tizen/releases/download/v2.9.3/SHA256SUMS.txt) to the same folder. Verify the download from that folder before you install it.
 
 | System | Command | Expected result |
 |---|---|---|
 | macOS | `shasum -a 256 --check SHA256SUMS.txt` | `OK` |
 | Linux | `sha256sum --check SHA256SUMS.txt` | `OK` |
-| Windows PowerShell | `Get-FileHash .\FarsiPlex-2.9.2-Glass-SIGNED.wgt -Algorithm SHA256` | Hash matches `SHA256SUMS.txt` |
+| Windows PowerShell | `Get-FileHash .\FarsiPlex-2.9.3-Glass-SIGNED.wgt -Algorithm SHA256` | Hash matches `SHA256SUMS.txt` |
 
 Stop if verification fails. If your TV rejects the distributor certificate, build from source with your own Samsung TV certificate. Reuse the original author certificate when updating an existing installation to preserve viewing history and saved titles.
 

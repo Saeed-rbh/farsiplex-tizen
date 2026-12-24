@@ -1,6 +1,6 @@
 # Install FarsiPlex with an AI assistant
 
-This guide is for an AI assistant helping someone install this repository's community app on their own Samsung Tizen TV. The app requires Tizen 6.5 or later. Version 2.9.2 passed browser and package checks. The last verified physical installation was 2.9.1 on a Samsung QN55Q82BAFXZC. Catalog and playback availability depend on upstream providers.
+This guide is for an AI assistant helping someone install this repository's community app on their own Samsung Tizen TV. The app requires Tizen 6.5 or later. A Samsung QN55Q82BAFXZC accepted the update from 2.9.2 to 2.9.3 and reported the app running and visible. Catalog and playback availability depend on upstream providers.
 
 The assistant needs terminal access on the user's computer. The user operates TV settings and completes Samsung account and certificate dialogs.
 
