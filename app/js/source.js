@@ -190,6 +190,12 @@
       if(media&&/^https:\/\/pl\.farsiland\.buzz\/[^?#]+\.(480|720|1080)\.mp4$/.test(media))p.watch={provider:'farsiland',media:media};
       else {var publicForm=d.querySelector('form#watch'),action=publicForm&&url(publicForm.getAttribute('action'));if(action&&/^https:\/\/farsiland\.buzz\/redirect\.php\?id=[a-f0-9]+$/i.test(action))p.watch={provider:'farsiland',action:action};}
     }
+    // Keep identity only, never copy the player object back into itself.
+    if(p.watch && p.watch.provider==='farsiland' && p.watch.action &&
+       p.hasPublishedTitle && /^https:\/\/farsiland\.com\/movies\//.test(p.url)){
+      p.watch.movie={title:p.title,originalTitle:p.originalTitle,url:p.url,
+        listedYear:p.listedYear,_releaseNumber:p._releaseNumber};
+    }
     if(/\/episodes?\//.test(p.url)){var self=episodeRows(d,p).find(function(ep){return api.permalinkKey(ep.url)===api.permalinkKey(p.url);}),number=self&&String(self.sub).match(/^(\d+)\s*-\s*(\d+)$/);if(!number)number=p.title.match(/:\s*(\d+)x(\d+)\s*$/i);if(number){p.seasonNumber=+number[1];p.episodeNumber=+number[2];}}
     if(/\/tvshows?\//.test(p.url))p.episodes=episodeRows(d,p);
     p.episodes.sort(function(a,b){var x=String(a.sub).match(/^(\d+)\s*-\s*(\d+)$/),y=String(b.sub).match(/^(\d+)\s*-\s*(\d+)$/);return x&&y?(+y[1]-+x[1]||+y[2]-+x[2]):0;});

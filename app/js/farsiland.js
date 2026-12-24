@@ -216,7 +216,15 @@
   });out.sort(function(a,b){return parseInt(b.label,10)-parseInt(a.label,10);});return out;}
   function publicQualities(watch){if(!/^https:\/\/farsiland\.buzz\/redirect\.php\?id=[a-f0-9]+$/i.test(watch.action||''))return Promise.reject(new Error('No supported public player is listed.'));
     var seen={};function visit(action,body,depth){var key=action+'|'+body;if(depth>3||seen[key])return Promise.reject(new Error('Farsiland returned a repeated player step.'));seen[key]=true;
-      return post(action,body).then(function(d){var rows=qualityRows(d);if(rows.length)return rows;
+      return post(action,body).then(function(d){var rows=qualityRows(d);if(rows.length){
+        if(watch.movie)rows.forEach(function(row){
+          if(row.url.provider==='farsiland-current'){
+            row.url.movie=watch.movie;
+            row.url.quality=row.label;
+          }
+        });
+        return rows;
+      }
         var steps=[];Array.prototype.forEach.call(d.querySelectorAll('form'),function(f){if(!/^watch(?:\d+)?$/.test(f.id))return;var raw=f.getAttribute('action');if(!raw)return;var u;try{u=new URL(raw,d._publicUrl||action);}catch(_){return;}
           var legacy=/^https:\/\/farsiplex\.com\/season\/\?id=[a-f0-9]+$/i.test(u.href),root=u.origin==='https://farsiland.buzz'&&!u.username&&!u.password&&u.pathname==='/'&&!u.hash&&Array.from(u.searchParams.keys()).every(function(k){return k==='id'||k==='postid';});if(!legacy&&!root)return;
           var fields=Array.prototype.slice.call(f.querySelectorAll('input[type="hidden"],input[name="postid"],input[name="id"]')).filter(function(i){return /^(postid|id)$/.test(i.name)&&i.value!=='';}),names={};if(!fields.length||fields.length>2||fields.some(function(i){if(names[i.name]||!publicPostId(i.value))return true;names[i.name]=true;return legacy&&!/^\d+$/.test(i.value);}))return;
@@ -228,13 +236,43 @@
   }
   function currentMedia(d){var list=[];if(window.FPDiagnostics)FPDiagnostics('player-shape',{route:FPDiagnostics.route(d._publicUrl||''),jw:Array.prototype.some.call(d.querySelectorAll('script'),function(s){return /jwplayer\(/.test(s.textContent);}),fp:Array.prototype.some.call(d.querySelectorAll('script'),function(s){return /var\s+FP\s*=/.test(s.textContent);}),video:!!d.querySelector('video source[src],video[src]')});function add(value){try{var u=new URL(value);if(u.protocol==='https:'&&!u.username&&!u.password&&['pl.farsiland.buzz','pl.farsiplex.buzz'].indexOf(u.hostname)>=0&&/\.mp4$/i.test(u.pathname)&&list.indexOf(u.href)<0)list.push(u.href);}catch(_){} }
     Array.prototype.forEach.call(d.querySelectorAll('script'),function(script){var code=script.textContent;if(!/jwplayer\(\s*['"]player['"]\s*\)\.setup\(|videojs\(\s*['"]content_video['"]\s*,/.test(code))return;var sources=code.match(/\bsources\s*:\s*\[([\s\S]*?)\]/);if(!sources)return;var match,re=/\b(?:file|src)\s*:\s*(['"])(https:\/\/[^'"\r\n]+)\1/g;while((match=re.exec(sources[1])))add(match[2].replace(/\\\//g,'/'));});
-    if(!list.length)throw new Error('The public player did not return a supported video link.');return list;
+    if(!list.length)throw new Error('Farsiland did not provide a usable video link for this quality.');return list;
   }
   api.sources=function(watch){if(!watch||watch.provider!=='farsiland')return originalSources(watch);if(watch.action)return publicQualities(watch);var base=mediaUrl(watch.media);if(!base)return Promise.reject(new Error('No supported public video link is listed for this title.'));return Promise.all(['1080','720','480'].map(function(q){var u=base.replace(/\.(480|720|1080)\.mp4$/,'.'+q+'.mp4');return probe(u).then(function(ok){return ok?{url:u,label:q+'p',server:'Farsiland'}:null;});})).then(function(rows){rows=rows.filter(Boolean);if(!rows.length)throw new Error('Farsiland’s public video server is unavailable for this title.');return rows;});};
+  // Some Farsiland JW pages publish single letters in place of file URLs.
+  // The matching movie's public player directory also lists Farsiland mirrors.
+  // Keep only that host and the requested quality. Never switch the active title.
+  async function movieMirror(embed){
+    var movie=embed.movie;
+    if(!window.TitleProviders || !movie || !/^https:\/\/farsiland\.com\/movies\//.test(movie.url))
+      throw new Error('No verified Farsiland movie is available.');
+    var entry=await TitleProviders.select(movie,'FarsiPlex');
+    if(!entry.watch || !entry.watch.id)throw new Error('No matching movie listing.');
+    var sources=await originalSources(entry.watch);
+    var matches=sources.filter(function(s){return s.label===embed.quality;});
+    if(matches.length!==1)throw new Error('No unique matching quality.');
+    var links=await originalResolve(matches[0].url);
+    var mirrors=links.filter(function(link){
+      var u=new URL(link);
+      return u.origin==='https://pl.farsiland.buzz' && !u.username && !u.password &&
+        /\.mp4$/i.test(u.pathname);
+    });
+    if(!mirrors.length)throw new Error('No Farsiland mirror for this quality.');
+    return mirrors;
+  }
   api.resolve=function(embed){
     if(embed&&embed.provider==='farsiland-current'){
       var params=new URLSearchParams(embed.body||''),keys=Array.from(params.keys());if(!currentAction(embed.action)||keys.length!==2||keys[0]!=='q'||keys[1]!=='postid'||!publicPostId(params.get('q'))||!publicPostId(params.get('postid')))return Promise.reject(new Error('Unsupported public player request.'));
-      return post(embed.action,embed.body).then(currentMedia);
+      return post(embed.action,embed.body).then(function(d){
+        try{return currentMedia(d);}
+        catch(error){
+          if(!embed.movie || !Array.prototype.some.call(d.scripts,function(script){
+            return /jwplayer\(/.test(script.textContent) &&
+              /\bfile\s*:\s*['"][a-z]['"]/i.test(script.textContent);
+          }))throw error;
+          return movieMirror(embed).catch(function(){throw error;});
+        }
+      });
     }
     if(embed&&embed.provider==='farsiland-form'){if(!/^https:\/\/farsiplex\.com\/smart-play\/?$/.test(embed.action)||!/^q=(480|720|1080)&postid=\d+$/.test(embed.body))return Promise.reject(new Error('Unsupported public player request.'));return post(embed.action,embed.body).then(function(d){var list=[];Array.prototype.forEach.call(d.querySelectorAll('script'),function(s){var m=s.textContent.match(/var\s+FP\s*=\s*\{\s*src:\s*(\[[\s\S]*?\])/);if(!m)return;try{var values=JSON.parse(m[1]);values.forEach(function(u){var x=new URL(u);if(x.protocol==='https:'&&list.indexOf(u)<0)list.push(u);});}catch(_){}});if(!list.length)throw new Error('The public player did not return a video link.');return list;});}
     var u=typeof embed==='string'&&mediaUrl(embed);if(u)return Promise.resolve([u]);return originalResolve(embed);

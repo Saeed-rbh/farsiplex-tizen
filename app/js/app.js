@@ -307,7 +307,12 @@
     var display=deferredList;
     if(display&&$('modal').classList.contains('hidden')){deferredList=null;display();}
   }
-  function providerModal(p,select,cancel){var my=sequence,pending=false,request;modal('Choose source',p.title,['FarsiPlex','Farsiland'].map(function(label){return{label:label,current:TitleProviders.label(p)===label,sub:TitleProviders.label(p)===label?'Current source':(kind(p)==='Episode'?'Find this episode on ':'Find this title on ')+label,fn:function(){if(pending)return;pending=true;var status=$('modal').querySelector('p');if(status)status.textContent='Checking '+label+'…';if(window.FPDiagnostics)FPDiagnostics('provider-check',{provider:label});loading('Checking '+label+'…');TitleProviders.select(p,label).then(function(target){if(request!==providerRequest||my!==sequence)return;loaded();closeModal(true);select(target);},function(e){if(request!==providerRequest||my!==sequence)return;loaded();pending=false;var status=$('modal').querySelector('p');if(status)status.textContent=e.message;if(window.FPDiagnostics)FPDiagnostics('provider-failed',{provider:label,status:e.status||0,reason:/verified/.test(e.message)?'no-match':/reach/.test(e.message)?'network':'other'});});}};}),cancel||null,'Back');request=++providerRequest;}
+  function providerModal(p,select,cancel){var my=sequence,pending=false,request;modal('Choose source',p.title,['FarsiPlex','Farsiland'].map(function(label){return{label:label,current:TitleProviders.label(p)===label,sub:TitleProviders.label(p)===label?'Current source':(kind(p)==='Episode'?'Find this episode on ':'Find this title on ')+label,fn:function(){if(pending)return;pending=true;$('dialog-title').textContent='Checking '+label+'…';var status=$('modal').querySelector('p');if(status)status.textContent='Checking '+label+'…';if(window.FPDiagnostics)FPDiagnostics('provider-check',{provider:label});loading('Checking '+label+'…');TitleProviders.select(p,label).then(function(target){if(request!==providerRequest||my!==sequence)return;loaded();closeModal(true);select(target);},function(e){if(request!==providerRequest||my!==sequence)return;loaded();pending=false;var status=$('modal').querySelector('p');var missing=/verified/.test(e.message);
+        $('dialog-title').textContent=missing?'No match on '+label:'Could not check '+label;
+        if(status)status.textContent=missing?p.title+' · No verified '+(kind(p)==='Episode'?'episode':'title')+' found. Choose '+TitleProviders.label(p)+' or Back.':e.message;
+        var current=$('modal').querySelector('[data-current-provider]');
+        if(missing&&current)focus(current);
+        if(window.FPDiagnostics)FPDiagnostics('provider-failed',{provider:label,status:e.status||0,reason:/verified/.test(e.message)?'no-match':/reach/.test(e.message)?'network':'other'});});}};}),cancel||null,'Back');request=++providerRequest;}
   function resolvePlayable(sources,source,valid){var ordered=[source].concat(sources.filter(function(s){return s!==source&&s.label===source.label;}),sources.filter(function(s){return s.label!==source.label;})),i=0;
     function next(){if(!valid())return Promise.reject(new Error('Playback cancelled.'));var src=ordered[i++];return FP.resolve(src.url).then(function(urls){if(!urls||!urls.length)throw new Error('No video source returned.');return{urls:urls,source:src};}).catch(function(e){if(i<ordered.length&&valid())return next();throw e;});}return next();
   }
@@ -324,7 +329,7 @@
     var my=sequence,request=pendingPlayback={};
     function valid(){return pendingPlayback===request&&my===sequence&&!TVPlayer.open;}
     function cancel(){if(valid()){pendingPlayback=null;loaded();}}
-    function fail(title,e){if(valid()){cancel();modal(title,e.message,[]);}}
+    function fail(title,e){if(valid()){cancel();modal(title,e.message,[],null,'Back');}}
     loading('Finding video qualities…');
     FP.sources(p.watch).then(function(sources){
       if(!valid())return;
